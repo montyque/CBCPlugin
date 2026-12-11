@@ -135,6 +135,10 @@ public class Session implements Listener {
 
     }
 
+    public Game<?> currentGame () {
+        return currentGame;
+    }
+
     public SessionState state () {
         return state;
     }
