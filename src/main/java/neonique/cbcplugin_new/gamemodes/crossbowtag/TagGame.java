@@ -1,20 +1,22 @@
 package neonique.cbcplugin_new.gamemodes.crossbowtag;
 
 import neonique.cbcplugin_new.CBCPlugin;
-import neonique.cbcplugin_new.gamemodes.CBCGamemode;
-import neonique.cbcplugin_new.gamemodes.GameContext;
+import neonique.cbcplugin_new.core.TeamGame;
+import neonique.cbcplugin_new.core.TeamLike;
+import neonique.cbcplugin_new.core.CBCGamemode;
+import neonique.cbcplugin_new.core.TeamGameContext;
 import neonique.cbcplugin_new.gamemodes._base.*;
 import neonique.cbcplugin_new.listeners.gamemodes.TagNoMove;
 import neonique.cbcplugin_new.listeners.gamemodes.TagTeleportListener;
-import neonique.cbcplugin_new.lobby.LobbyTeam;
 import neonique.cbcplugin_new.managers.GameBossBarManager;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.managers.CombatManager;
+import neonique.cbcplugin_new.combat.CombatManager;
+import neonique.cbcplugin_new.mapconfig.CBCMap;
 import neonique.cbcplugin_new.tasks.gamemodetasks.IncrementGameTimeTask;
-import neonique.cbcplugin_new.tasks.gamemodetasks.crossbowtag.TagNextRoundTimer;
-import neonique.cbcplugin_new.tasks.gamemodetasks.crossbowtag.TagRoundTimer;
-import neonique.cbcplugin_new.tasks.gamemodetasks.crossbowtag.TagStartRoundTimer;
-import neonique.cbcplugin_new.tasks.gamemodetasks.crossbowtag.TaggerReleaseTimer;
+import neonique.cbcplugin_new.gamemodes.crossbowtag.tasks.TagNextRoundTimer;
+import neonique.cbcplugin_new.gamemodes.crossbowtag.tasks.TagRoundTimer;
+import neonique.cbcplugin_new.gamemodes.crossbowtag.tasks.TagStartRoundTimer;
+import neonique.cbcplugin_new.gamemodes.crossbowtag.tasks.TaggerReleaseTimer;
 import neonique.cbcplugin_new.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -34,7 +36,11 @@ import java.util.*;
 
 import static neonique.cbcplugin_new.util.TextUtil.blankComponent;
 
-public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
+public class TagGame extends TeamGame<TagPlayer, TagTeam> {
+
+    // Game information
+    private TagMapData mapData;
+    private TagSettings settings;
 
     // Game variables
     private int roundLength = 150; // Round length in seconds
@@ -42,11 +48,7 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
 
     // Game info
     private List<TagTeam> taggerOrder;
-    private int MAX_EVADER_KILL_POINTS = 50;
-    private int MIN_EVADER_KILL_POINTS = 15;
-    private int taggerRespawnTimer = 4;
     private int turnNum = 1; // Current turn amount
-
     private int maxScorePerSecond = 1;
 
     // Round info
@@ -63,18 +65,6 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
     private int currentEvaderKillValue = 0;
     private int survivorPointsAdded = 0; // Current amount of points
 
-    // Points info
-    private int MAX_POINTS_FOR_SURVIVAL = 150; // Surviving entire round gives you this amount of points
-    private int SURVIVAL_BONUS = 10;
-    private int MAX_POINTS_FOR_WIPEOUT = 150; // Killing an entire round gives you this many points
-    private int WIPEOUT_BONUS = 20;
-
-    // Map related variables
-    private HashMap<String, Set<Location>> teamEvaderSpawns;
-    private HashMap<String, Set<Location>> teamTaggerSpawns;
-    private List<Set<Location>> randomEvaderSpawns;
-    private Set<Location> equalTaggerSpawns;
-
     // Listeners
     private TagNoMove noMoveListener;
     private TagTeleportListener teleportListener;
@@ -84,8 +74,6 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
     private TagRoundTimer roundTimerTask;
 
     private Component footerComponent;
-
-
     // !!! Add radar locations maybe?
 
     public TagGame(GameManager gameManager) {
@@ -98,16 +86,18 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
     }
 
     @Override
-    public TagPlayer createGamemodePlayer (Player playerEntity) {
+    public CBCMap getMap () {
+        return mapData.mapData();
+    }
+
+    @Override
+    public TagPlayer createPlayer(Player playerEntity) {
         return new TagPlayer(this, getGameManager(), getCombatManager(), playerEntity);
     }
 
     @Override
-    public TagTeam createGamemodeTeam (LobbyTeam team, int teamNum) {
-        return new TagTeam(this, team.getTeamId(),
-                Integer.toString(teamNum), team.getTeamName(), team.getColor(),
-                team.getPrefix(), team.getItem(), team.getGlassHead()
-        );
+    public TagTeam createGamemodeTeam (TeamLike team, int teamNum) {
+        return new TagTeam(this, team, Integer.toString(teamNum));
     }
 
     public GameSidebarManager createSidebarManager () {
@@ -120,84 +110,63 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
     }
 
     @Override
-    public void setupGame (GameContext ctx) {
+    public void setupGame (TeamGameContext ctx) {
 
         final GameManager gameManager = getGameManager();
         final CombatManager combatManager = getCombatManager();
 
-        // Setup map
-        TagMap map = (TagMap) ctx.getMap();
-        setupMap(map);
+        // Create teams and players
+        List<TeamLike> teamTemplates = ctx.teams();
+        createTeams(teamTemplates);
 
-        // Setup default game variables
-        setupDefaultGameVars(ctx.getBoolVars(), ctx.getIntVars(), ctx.getStringVars());
+        // Set up settings and map
+        settings = (TagSettings) ctx.gameSettings();
+        setupMap(ctx);
 
         // Set gamemode information
         createHeaderTitle();
 
-        // Enable weapons
-        combatManager.activateWeapons();
-        gameManager.resetPlayerList();
+        // Activate combat manager
+        combatManager.activate(this);
+        combatManager.setupMap(getMap());
 
-        setGameCommands(new TagGameCommands(gameManager, combatManager, this));
-
-        // Setup gamemode game variables
-        this.roundLength = ctx.getIntVars().getOrDefault("roundLength", 150);
-        this.roundsPerTeam = ctx.getIntVars().getOrDefault("roundsPerTeam", 1);
-        this.taggerRespawnTimer = ctx.getIntVars().getOrDefault("taggerRespawnTimer", 4);
-
-        // Setup point game variables
-        this.MAX_POINTS_FOR_SURVIVAL = ctx.getIntVars().getOrDefault("MAX_POINTS_FOR_SURVIVAL", 150);
-        this.MAX_POINTS_FOR_WIPEOUT = ctx.getIntVars().getOrDefault("MAX_POINTS_FOR_WIPEOUT", 150);
-        this.MAX_EVADER_KILL_POINTS = ctx.getIntVars().getOrDefault("MAX_EVADER_KILL_POINTS", 35);
-        this.MIN_EVADER_KILL_POINTS = ctx.getIntVars().getOrDefault("MIN_EVADER_KILL_POINTS", 10);
-        this.WIPEOUT_BONUS = ctx.getIntVars().getOrDefault("WIPEOUT_BONUS", 25);
-        this.SURVIVAL_BONUS = ctx.getIntVars().getOrDefault("SURVIVAL_BONUS", 10);
+        // Setup game commands
+        setGameCommands(new TagGameCommands(this));
 
         // Setup teams/players
-        createTeams(ctx.getTeams());
+        setupTeams();
         teleportSpectators();
-
-        // Set team spawns
-        for (TagTeam team : getTeams()) {
-
-            String teamId = team.getTeamId();
-
-            // Set tagger spawns
-            if (map.isTaggerSpawnsEqual()) {
-                team.setTaggerSpawns(equalTaggerSpawns);
-            }
-            else {
-                team.setTaggerSpawns(teamTaggerSpawns.get(teamId));
-            }
-
-            // Set evader spawns if the spawns are not random
-            if (!map.isEvaderSpawnsRandom()) {
-                team.setEvaderSpawns(teamEvaderSpawns.get(teamId));
-            }
-
-            // Get maximum amount of players on one team
-            if (maxScorePerSecond < team.getPlayers().size()) {
-                maxScorePerSecond = team.getPlayers().size();
-            }
-        }
 
         // Choose the tagger order
         taggerOrder = new ArrayList<>(getTeams());
         Collections.shuffle(taggerOrder);
-
         noMoveListener = new TagNoMove(gameManager, this);
+
+        // Create Bossbar/Sidebar managers
+        createUIManagers();
 
         // Make taggers unable to teleport
         teleportListener = new TagTeleportListener(this);
         CBCPlugin.getPlugin().getServer().getPluginManager().registerEvents(teleportListener, CBCPlugin.getPlugin());
 
-        updatePlacements();
-        // Create Bossbar/Sidebar managers
-        createUIManagers();
-
         // Start first round
         setupRound();
+
+    }
+
+    private void setupMap (TeamGameContext ctx) {
+        mapData = (TagMapData) ctx.mapData();
+        roundLength = settings.roundLength();
+        roundsPerTeam = settings.taggerRoundsPerTeam();
+    }
+
+    private void setupTeams () {
+        for (TagTeam team : getTeams()) {
+            if (maxScorePerSecond < team.players().size()) {
+                maxScorePerSecond = team.players().size();
+            }
+        }
+        updatePlacements();
     }
 
     @Override
@@ -205,7 +174,7 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
 
         super.gameWon(team);
 
-        for (TagPlayer player : team.getPlayers()) {
+        for (TagPlayer player : team.players()) {
             player.setBonusGameScore(40);
         }
 
@@ -214,12 +183,13 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
 
         // Play fireworks
         playVictoryFireworks(team);
+
     }
 
     @Override
-    public void resetGame() {
+    public void stop() {
 
-        super.resetGame();
+        super.stop();
 
         // Unregister no move listener from player move event
         PlayerMoveEvent.getHandlerList().unregister(noMoveListener);
@@ -228,25 +198,6 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
         cancelTask(roundTimerTask);
         cancelTask(taggerReleaseTimerTask);
 
-    }
-
-    public void setupMap (TagMap map) {
-
-        super.setupMap(map);
-
-        if (!map.isEvaderSpawnsRandom()) {
-            teamEvaderSpawns = map.getTeamEvaderSpawns();
-        }
-        else {
-            randomEvaderSpawns = map.getEvaderSpawns();
-        }
-
-        if (!map.isTaggerSpawnsEqual()) {
-            teamTaggerSpawns = map.getTeamTaggerSpawns();
-        }
-        else {
-            equalTaggerSpawns = map.getTaggerSpawns();
-        }
     }
 
     public void setupRound() {
@@ -262,40 +213,32 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
         roundSurviveTimer = 0;
         survivorPointsAdded = 0;
 
-        currentEvaderKillValue = MAX_EVADER_KILL_POINTS;
+        currentEvaderKillValue = settings.maxTaggerKillPoints();
 
         // Choose which team is tagger
         taggers = taggerOrder.get(roundNumber - 1);
-        getMap().fillBlocksAtStart();
+        this.getMap().fillBlocksAtStart();
 
         // Enable heal pads
         getCombatManager().enableAllHealPads();
         getCombatManager().setAllPlayersImmune(false);
 
-        // Randomise evader spawns if evader spawns are random
-        if (getMap().isEvaderSpawnsRandom()) {
+        // Setup all teams for round
+        Map<TagTeam, List<Location>> taggerSpawns = mapData.taggerSpawnList().getTeamSpawnLocations(getTeams(), getWorld());
+        Map<TagTeam, List<Location>> evaderSpawns = mapData.evaderSpawnList().getTeamSpawnLocations(getTeams(), getWorld());
 
-            // Randomise list of spawns
-            List<Set<Location>> randomisedSpawns = new ArrayList<>(randomEvaderSpawns);
-            Collections.shuffle(randomisedSpawns);
-
-            // Assign evader spawn to each team
-            int i = 0;
-            for (TagTeam team : getTeams()) {
-                if (team == taggers) continue;
-                int spawnIndex = i % randomisedSpawns.size();
-                team.setEvaderSpawns(randomisedSpawns.get(spawnIndex));
-                i++;
-            }
-
-        }
-
-        // Setup team for round
         for (TagTeam team : getTeams()) {
-            team.setupRound();
+
             team.clearAlliedTeams();
+
             // If this team is not tagging, make it so that they are treated as an ally by the other non-tagging teams
-            if (taggers != team) {
+            if (taggers == team) {
+
+                team.setupRound(taggerSpawns.get(team));
+
+            } else {
+
+                team.setupRound(evaderSpawns.get(team));
 
                 // Add other teams
                 for (TagTeam team2 : getTeams()) {
@@ -305,7 +248,6 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
 
                 // Make sure tagging team cannot see name tags of runners while blinded
                 team.scoreboardTeam().setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.FOR_OTHER_TEAMS);
-
             }
         }
 
@@ -320,11 +262,11 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
         noMoveListener.setEvadersMove(false);
         CBCPlugin.getPlugin().getServer().getPluginManager().registerEvents(noMoveListener, CBCPlugin.getPlugin());
 
-        if (getMap().canEvadersMoveAtRoundStart()) {
+        if (!mapData.evadersFrozenOnSetup()) {
             noMoveListener.setEvadersMove(true);
         }
 
-        for (TagPlayer player : getPlayers()) {
+        for (TagPlayer player : this.players()) {
             if (player.isOnline()) {
                 player.setCanMove(false);
             }
@@ -336,11 +278,12 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
         // Update bossbar
         updateBossbarManager();
         updateServerSidebar();
+
     }
 
     public void releaseEvaders () {
 
-        getMap().fillBlocksAtEnd();
+        this.getMap().fillBlocksAtEnd();
 
         // Round is now in play
         roundInPlay = true;
@@ -350,8 +293,8 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
 
         // Make it so evaders can move and make them alive
         noMoveListener.setEvadersMove(true);
-        for (TagPlayer player : getPlayers()) {
-            if (player.getTeam() != taggers) {
+        for (TagPlayer player : this.players()) {
+            if (player.team() != taggers) {
                 if (!player.isOnline()) {
                     if (!player.isInGame()) continue;
                     player.automaticElimination();
@@ -396,23 +339,22 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
             // Cancel timer
             cancelTask(taggerReleaseTimerTask);
             taggerReleaseTimerTask = null;
-        }
-        else if (taggerReleaseTimer <= 3) {
-            // Play title to count down release of taggers
+
+        } else if (taggerReleaseTimer <= 3) {
+
+            // Show tagger release title
+
             Component titleComponent = blankComponent();
             Component subtitleComponent = Component.text("Taggers released in ").decorate(TextDecoration.BOLD).color(NamedTextColor.WHITE)
-                        .append(Component.text(taggerReleaseTimer).decorate(TextDecoration.BOLD).color(taggers.getColor()));
-            // Show title
-            // Iterate through each player in the world
-            for (Player player : getWorld().getPlayers()) {
-                // Play title and play sound
-                player.showTitle(Title.title(
-                        titleComponent,
-                        subtitleComponent,
-                        TextUtil.titleTimes(0, 3000, 500)
-                ));
-                player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 100, 1);
-            }
+                        .append(Component.text(taggerReleaseTimer).decorate(TextDecoration.BOLD).color(taggers.textColor()));
+
+            showTitle(Title.title(titleComponent, subtitleComponent,
+                    TextUtil.titleTimes(0, 3000, 500)
+            ));
+
+            playSound(net.kyori.adventure.sound.Sound.sound(Sound.BLOCK_NOTE_BLOCK_PLING,
+                    net.kyori.adventure.sound.Sound.Source.MASTER, 100, 1));
+
         }
 
         // Update bossbar
@@ -425,8 +367,8 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
         // Make it so taggers can move and make them alive
         PlayerMoveEvent.getHandlerList().unregister(noMoveListener);
 
-        for (TagPlayer player : getPlayers()) {
-            if (player.getTeam() == taggers) {
+        for (TagPlayer player : this.players()) {
+            if (player.team() == taggers) {
                 player.playerStartRound();
             }
             player.setCanMove(true);
@@ -453,11 +395,12 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
 
         // Recalculate kill worth
         float roundPercentageLeft = ((float) roundTimer / roundLength);
-        currentEvaderKillValue = Math.round(((float) MAX_EVADER_KILL_POINTS - (float) MIN_EVADER_KILL_POINTS) * roundPercentageLeft) + MIN_EVADER_KILL_POINTS;
+        currentEvaderKillValue = Math.round(((float) settings.maxTaggerKillPoints() - (float) settings.minTaggerKillPoints()) * roundPercentageLeft)
+                + settings.minTaggerKillPoints();
 
         // Calculate amount of points players score
         int oldSurvivorPointsAdded = survivorPointsAdded;
-        int newSurvivorPointsAdded = Math.round((1 - roundPercentageLeft) * (float) MAX_POINTS_FOR_SURVIVAL);
+        int newSurvivorPointsAdded = Math.round((1 - roundPercentageLeft) * (float) settings.maxEvaderSurvivalPoints());
 
         int newPoints = newSurvivorPointsAdded - oldSurvivorPointsAdded;
         for (TagPlayer player : getEvaders()) {
@@ -583,7 +526,7 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
 
         // Display title of round being over
         Component title = Component.text("ROUND OVER!")
-                .decorate(TextDecoration.BOLD).color(taggers.getColor());
+                .decorate(TextDecoration.BOLD).color(taggers.textColor());
         Component subtitle;
         Component roundOverMessage;
 
@@ -591,17 +534,17 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
 
             // Give team points for ending round
             float roundPercentageLeft = ((float) roundTimer / roundLength);
-            int bonusPoints = Math.round((float) MAX_POINTS_FOR_WIPEOUT * roundPercentageLeft) + WIPEOUT_BONUS;
+            int bonusPoints = Math.round((float) settings.maxTaggerWipeoutPoints() * roundPercentageLeft) + settings.taggerWipeoutBonus();
 
             // If the round was not ended by a timer, show how long it took for the taggers to kill everyone
             subtitle = Component.text("Taggers finished in ").color(NamedTextColor.WHITE)
-                    .append(Component.text(roundSurviveTimer + "s " + "(+" + bonusPoints + " points)").color(taggers.getColor()));
+                    .append(Component.text(roundSurviveTimer + "s " + "(+" + bonusPoints + " points)").color(taggers.textColor()));
 
             roundOverMessage = Component.newline()
                     .append(Component.text("ROUND OVER > ").decorate(TextDecoration.BOLD).color(NamedTextColor.WHITE))
-                    .append(Component.text(taggers.getTeamName()).decorate(TextDecoration.BOLD).color(taggers.getColor()))
+                    .append(Component.text(taggers.name()).decorate(TextDecoration.BOLD).color(taggers.textColor()))
                     .append(Component.text(" killed all evaders in " + roundSurviveTimer + " seconds, earning a bonus of ").color(NamedTextColor.WHITE))
-                    .append(Component.text(bonusPoints).color(taggers.getColor()))
+                    .append(Component.text(bonusPoints).color(taggers.textColor()))
                     .append(Component.text(" points!").color(NamedTextColor.WHITE))
                     .append(Component.newline());
 
@@ -615,28 +558,28 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
             int totalEvaders = getEvaders().size();
             int evadersKilled = getEvaders().size() - evadersAlive;
             if (evadersAlive == 1) {
-                subtitle = Component.text("1").color(taggers.getColor())
+                subtitle = Component.text("1").color(taggers.textColor())
                         .append(Component.text(" evader survived").color(NamedTextColor.WHITE));
             } else {
-                subtitle = Component.text(evadersAlive).color(taggers.getColor())
+                subtitle = Component.text(evadersAlive).color(taggers.textColor())
                         .append(Component.text(" evaders survived").color(NamedTextColor.WHITE));
             }
 
             // Send message
             roundOverMessage = Component.newline()
                         .append(Component.text("ROUND OVER > ").decorate(TextDecoration.BOLD).color(NamedTextColor.WHITE))
-                        .append(Component.text(taggers.getTeamName()).decorate(TextDecoration.BOLD).color(taggers.getColor()))
+                        .append(Component.text(taggers.name()).decorate(TextDecoration.BOLD).color(taggers.textColor()))
                         .append(Component.text(" were able to kill ").color(NamedTextColor.WHITE))
-                        .append(Component.text(evadersKilled + "/" + totalEvaders).color(taggers.getColor()))
+                        .append(Component.text(evadersKilled + "/" + totalEvaders).color(taggers.textColor()))
                         .append(Component.text(" evaders! ").color(NamedTextColor.WHITE))
                         .append(Component.text("All surviving evaders earn ").color(NamedTextColor.WHITE))
-                        .append(Component.text(SURVIVAL_BONUS + " bonus points.").color(NamedTextColor.GREEN))
+                        .append(Component.text(settings.evaderSurvivalBonus() + " bonus points.").color(NamedTextColor.GREEN))
                         .append(Component.newline());
 
             // Give all alive players bonus
             for (TagPlayer evader : getEvaders()) {
                 if (evader.isAlive()) {
-                    evader.giveSurvivalBonus(SURVIVAL_BONUS);
+                    evader.giveSurvivalBonus(settings.evaderSurvivalBonus());
                     updatePlacements();
                 }
             }
@@ -742,7 +685,7 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
 
         NamedTextColor taggerColor = NamedTextColor.AQUA;
         if (taggers != null) {
-            taggerColor = taggers.getColor();
+            taggerColor = taggers.textColor();
         }
 
         footerComponent = smallText("ROUND " + roundNumber + " - ").color(taggerColor).decorate(TextDecoration.BOLD);
@@ -753,7 +696,7 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
             NamedTextColor color = NamedTextColor.GRAY;
             if (rd < taggerOrder.size()) {
                 TagTeam team = taggerOrder.get(rd);
-                color = team.getColor();
+                color = team.textColor();
             }
 
             if (roundNumber == rd + 1) {
@@ -795,7 +738,7 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
 
     public Set<TagPlayer> getEvaders () {
         Set<TagPlayer> evaders = new HashSet<>();
-        for (TagPlayer player : getPlayers()) {
+        for (TagPlayer player : this.players()) {
             // Add player to evaders list if they are not a tagger
             if (!player.isTagger()) evaders.add(player);
         }
@@ -827,7 +770,7 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
         TagPlayer player = getPlayer(playerEntity);
         if (player == null) return;
 
-        TagTeam team = getTypedTeam(player.getTeam());
+        TagTeam team = getTypedTeam(player.team());
         if (team == null) return;
 
         // If player is tagger and joined before taggers released, put them in
@@ -835,14 +778,14 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
             if (taggerReleaseTimer > 0) {
                 // Setup player round and teleport them to tagger spawn
                 player.playerSetupRound();
-                player.teleportPlayerToSpawn(team.getRandomTaggerSpawn(), getMap().getMapCentre());
+                player.teleportPlayerToSpawn(team.getRandomTaggerSpawn(), this.getMap().getMapCentre());
                 player.setCanMove(false);
             }
         } else {
             if (!roundInPlay && taggerReleaseTimer > 0) {
                 // Setup player round and teleport them to tagger spawn
                 player.playerSetupRound();
-                player.teleportPlayerToSpawn(team.getRandomEvaderSpawn(), getMap().getMapCentre());
+                player.teleportPlayerToSpawn(team.getRandomEvaderSpawn(), this.getMap().getMapCentre());
                 player.setCanMove(false);
             }
         }
@@ -854,6 +797,6 @@ public class TagGame extends TeamGame<TagPlayer, TagMap, TagTeam> {
     }
 
     public int getTaggerRespawnTimer () {
-        return taggerRespawnTimer;
+        return settings.taggerRespawnTimer();
     }
 }

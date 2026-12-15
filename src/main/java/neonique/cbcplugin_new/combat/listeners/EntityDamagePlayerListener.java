@@ -1,0 +1,214 @@
+package neonique.cbcplugin_new.combat.listeners;
+
+// This listener is used to check for both creeper, X-Bow and melee damage
+
+import neonique.cbcplugin_new.CBCPlugin;
+import neonique.cbcplugin_new.combat.DeathCause;
+import neonique.cbcplugin_new.combat.events.CBCPlayerDeathEvent;
+import neonique.cbcplugin_new.combat.projectiles.*;
+import neonique.cbcplugin_new.combat.projectiles.Projectile;
+import neonique.cbcplugin_new.core.PlayerStore;
+import neonique.cbcplugin_new.combat.ProjectileManager;
+import neonique.cbcplugin_new.core.CBCPlayer;
+import neonique.cbcplugin_new.combat.weapons.CreeperCannon;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.*;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.util.Vector;
+
+public class EntityDamagePlayerListener implements Listener {
+
+    private final ProjectileManager projectileManager;
+    private final PlayerStore players;
+
+    private final static double CREEPER_DAMAGE_MULTIPLIER = 0.22;
+
+    public EntityDamagePlayerListener (ProjectileManager projectileManager, PlayerStore players) {
+        this.projectileManager = projectileManager;
+        this.players = players;
+    }
+
+    @EventHandler
+    public void onEntityDamagePlayer (EntityDamageByEntityEvent e) {
+
+        // Check if player died due to creeper
+        Entity entity = e.getEntity();
+        Entity damageSource = e.getDamager();
+
+        // Check if the entity damaged is a player
+        if (!(entity instanceof Player playerEntity)) {
+            return;
+        }
+
+        // Check if the player damaged is in the game
+        if (!(players.hasPlayer(playerEntity))) {
+            return;
+        }
+
+        CBCPlayer player = players.getPlayer(playerEntity);
+        // Check if the player damaged is alive
+        if (!player.isAlive()) {
+            return;
+        }
+
+        // **********************************************************
+        // CREEPER CHECKING
+        if (damageSource instanceof Creeper creeper) {
+
+            Projectile projectile = projectileManager.getProjectile(creeper.getUniqueId());
+            if (projectile == null) {
+                e.setCancelled(true);
+                return;
+            }
+
+            if (!(projectile instanceof CBCCreeper creeperProjectile)) {
+                e.setCancelled(true);
+                return;
+            }
+
+            // Get creeper modifiers
+            PersistentDataContainer data = creeper.getPersistentDataContainer();
+            Double horKnockback = data.get(CreeperCannon.horKbKey, PersistentDataType.DOUBLE);
+            Double verKnockback = data.get(CreeperCannon.verKbKey, PersistentDataType.DOUBLE);
+            Double allyDamageRatio = data.get(CreeperCannon.allyDamageRatioKey, PersistentDataType.DOUBLE);
+            if (horKnockback == null || verKnockback == null || allyDamageRatio == null) return;
+
+            CBCPlayer sourcePlayer = creeperProjectile.getSource();
+            double finalDamage = e.getDamage() * CREEPER_DAMAGE_MULTIPLIER;
+
+            // Check if this player is an ally
+            if (!player.isAlly(sourcePlayer)) {
+                if (player.isImmune()) {
+                    e.setCancelled(true);
+                    return;
+                }
+                player.addPlayerDamaged(sourcePlayer);
+                player.setLastPlayerHitBy(sourcePlayer);
+            } else {
+                // Change creeper damage if creeper fired by ally
+                finalDamage *= allyDamageRatio;
+                if (sourcePlayer != player) {
+                    if (player.isImmune() || !player.isInSameTeam(sourcePlayer)) {
+                        e.setCancelled(true);
+                        return;
+                    }
+                }
+            }
+
+            e.setDamage(finalDamage);
+
+            // Check if this explosion kills the player
+            if (e.getFinalDamage() >= playerEntity.getHealth()) {
+                if (player.isAlly(sourcePlayer)) {
+                    Bukkit.getPluginManager().callEvent(new CBCPlayerDeathEvent(
+                            player, player.getLastPlayerHitBy(), DeathCause.CREEPER, false
+                    ));
+                } else {
+                    Bukkit.getPluginManager().callEvent(new CBCPlayerDeathEvent(
+                            player, sourcePlayer, DeathCause.CREEPER, false
+                    ));
+                }
+            }
+
+            // Dampen the vertical velocity of creeper knockback
+            Vector velocity = playerEntity.getVelocity().clone();
+            velocity.setY(velocity.getY() * verKnockback);
+            playerEntity.setVelocity(velocity);
+
+            new BukkitRunnable() {
+                @Override
+                public void run() {
+                    Vector velocity = playerEntity.getVelocity().clone();
+                    velocity.setX(velocity.getX() * horKnockback);
+                    velocity.setZ(velocity.getZ() * horKnockback);
+                    playerEntity.setVelocity(velocity);
+                }
+            }.runTaskLater(CBCPlugin.getPlugin(), 0);
+            return;
+
+        }
+
+        // Check if player is immune
+        if (player.isImmune()) {
+            e.setCancelled(true);
+            return;
+        }
+
+        if (damageSource instanceof Arrow) {
+
+            Projectile projectile = projectileManager.getProjectile(damageSource.getUniqueId());
+            if (projectile == null) {
+                e.setCancelled(true);
+                return;
+            }
+
+            if (!(projectile instanceof PlayerProjectile playerProjectile)) {
+                e.setCancelled(true);
+                return;
+            }
+
+            CBCPlayer sourcePlayer = playerProjectile.getSource();
+
+            // Check if the shooter and the player are not allied
+            if (player.isAlly(sourcePlayer) && player.team() != sourcePlayer.team()) {
+                // Prevent the player from taking damage
+                e.setCancelled(true);
+                return;
+            }
+
+            if (playerProjectile instanceof XbowArrow) {
+                // Run player death function
+                player.addPlayerDamaged(sourcePlayer);
+                Bukkit.getPluginManager().callEvent(new CBCPlayerDeathEvent(
+                        player, sourcePlayer, DeathCause.XBOW, true
+                ));
+            }  else if (playerProjectile instanceof FlameArrow) {
+                player.addPlayerDamaged(sourcePlayer);
+
+                e.setDamage(0);
+
+                if (2 >= playerEntity.getHealth()) {
+                    Bukkit.getPluginManager().callEvent(new CBCPlayerDeathEvent(
+                            player, sourcePlayer, DeathCause.FLAMEZONE, true
+                    ));
+                } else {
+                    player.getPlayer().setHealth(player.getPlayer().getHealth() - 2);
+                }
+            }
+
+        } else if (damageSource instanceof Player) {
+
+            // Check if damage is in game
+            if (!players.hasPlayer(damageSource)) {
+                // Cancel damage
+                e.setCancelled(true);
+                return;
+            }
+
+            // Find player who damaged other player
+            CBCPlayer sourcePlayer = players.getPlayer((Player) damageSource);
+
+            // See if players are allies
+            if (sourcePlayer.isAlly(player)) {
+                e.setCancelled(true);
+                return;
+            }
+
+            player.setLastPlayerHitBy(sourcePlayer);
+            // Check if the hit kills the player
+            if (e.getFinalDamage() > playerEntity.getHealth()) {
+                Bukkit.getPluginManager().callEvent(new CBCPlayerDeathEvent(
+                        player, sourcePlayer, DeathCause.MELEE, true
+                ));
+            }
+
+        } else if (damageSource instanceof Firework) {
+            e.setCancelled(true);
+        }
+    }
+}

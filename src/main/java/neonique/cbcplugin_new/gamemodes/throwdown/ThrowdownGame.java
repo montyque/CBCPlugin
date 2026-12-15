@@ -1,20 +1,21 @@
 package neonique.cbcplugin_new.gamemodes.throwdown;
 
 import neonique.cbcplugin_new.CBCPlugin;
-import neonique.cbcplugin_new.gamemodes.CBCGamemode;
-import neonique.cbcplugin_new.gamemodes.GameContext;
+import neonique.cbcplugin_new.core.FFAGame;
+import neonique.cbcplugin_new.core.CBCGamemode;
+import neonique.cbcplugin_new.core.FFAGameContext;
 import neonique.cbcplugin_new.gamemodes._base.*;
-import neonique.cbcplugin_new.gameobjects.DeathBorder;
-import neonique.cbcplugin_new.gameobjects.FFASpawnpoint;
+import neonique.cbcplugin_new.gamemodes.throwdown.tasks.*;
+import neonique.cbcplugin_new.mechanics.DeathBorder;
+import neonique.cbcplugin_new.mechanics.FFASpawnpoint;
 import neonique.cbcplugin_new.listeners.gamemodes.PlayerNoMove;
 import neonique.cbcplugin_new.managers.GameBossBarManager;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.managers.CombatManager;
-import neonique.cbcplugin_new.playerclasses.CBCPlayer;
+import neonique.cbcplugin_new.combat.CombatManager;
+import neonique.cbcplugin_new.core.CBCPlayer;
 import neonique.cbcplugin_new.scoreboard.CBCScoreboardManager;
 import neonique.cbcplugin_new.scoreboard.CBCScoreboardTeam;
 import neonique.cbcplugin_new.tasks.gamemodetasks.IncrementGameTimeTask;
-import neonique.cbcplugin_new.tasks.gamemodetasks.throwdown.*;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -22,11 +23,7 @@ import net.kyori.adventure.title.Title;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 
-import org.bukkit.Location;
 import org.bukkit.event.player.PlayerMoveEvent;
-import org.bukkit.scoreboard.Scoreboard;
-import org.bukkit.scoreboard.ScoreboardManager;
-import org.bukkit.scoreboard.Team;
 
 import java.time.Duration;
 import java.util.*;
@@ -78,7 +75,7 @@ public class ThrowdownGame extends FFAGame<ThrowdownPlayer, ThrowdownMap> {
     }
 
     @Override
-    public ThrowdownPlayer createGamemodePlayer (Player playerEntity) {
+    public ThrowdownPlayer createPlayer(Player playerEntity) {
         return new ThrowdownPlayer(this, getGameManager(), getCombatManager(), playerEntity);
     }
 
@@ -93,7 +90,7 @@ public class ThrowdownGame extends FFAGame<ThrowdownPlayer, ThrowdownMap> {
     }
 
     @Override
-    public void setupGame (GameContext ctx) {
+    public void setupGame (FFAGameContext ctx) {
 
         final GameManager gameManager = getGameManager();
         final CombatManager combatManager = getCombatManager();
@@ -106,8 +103,7 @@ public class ThrowdownGame extends FFAGame<ThrowdownPlayer, ThrowdownMap> {
         createHeaderTitle();
 
         // Enable weapons
-        combatManager.activateWeapons();
-        gameManager.resetPlayerList();
+        combatManager.activate(this);
 
         // Setup gamemode game variables
         this.roundsToWin = ctx.getIntVars().getOrDefault("pointsToWin", 3);
@@ -170,20 +166,20 @@ public class ThrowdownGame extends FFAGame<ThrowdownPlayer, ThrowdownMap> {
         roundNumber++;
 
         // Reset players
-        for (ThrowdownPlayer player : getPlayers()) {
+        for (ThrowdownPlayer player : this.players()) {
             player.playerSetupRound();
         }
 
         // Select each player's spawn randomly
-        List<Location> spawnOrder = sortSpawns();
-        List<ThrowdownPlayer> randomPlayerList = new ArrayList<>(getPlayers());
+        List<FFASpawnpoint> spawnOrder = sortSpawns();
+        List<ThrowdownPlayer> randomPlayerList = new ArrayList<>(this.players());
         Collections.shuffle(randomPlayerList);
 
         int spawnNum = 0;
         for (ThrowdownPlayer player : randomPlayerList) {
 
             if (!player.isOnline()) continue;
-            player.teleportPlayerToSpawn(spawnOrder.get(spawnNum), getMap().getMapCentre());
+            player.teleportPlayerToSpawn(spawnOrder.get(spawnNum).location(), this.getMap().getMapCentre());
             aliveTeam.addEntityUUID(player.getUUID());
             spawnNum++;
 
@@ -218,9 +214,9 @@ public class ThrowdownGame extends FFAGame<ThrowdownPlayer, ThrowdownMap> {
     }
 
     @Override
-    public void resetGame() {
+    public void stop() {
 
-        super.resetGame();
+        super.stop();
 
         if (suddenDeathBorder != null) {
             if (suddenDeathBorder.isActive()) {
@@ -251,10 +247,10 @@ public class ThrowdownGame extends FFAGame<ThrowdownPlayer, ThrowdownMap> {
 
     public void startRound() {
 
-        getMap().fillBlocksAtEnd();
+        this.getMap().fillBlocksAtEnd();
 
         // Start round for players
-        for (ThrowdownPlayer player : getPlayers()) {
+        for (ThrowdownPlayer player : this.players()) {
             player.playerStartRound();
         }
 
@@ -295,7 +291,7 @@ public class ThrowdownGame extends FFAGame<ThrowdownPlayer, ThrowdownMap> {
         }
 
         List<ThrowdownPlayer> playersAlive = new ArrayList<>();
-        for (ThrowdownPlayer player : getPlayers()) {
+        for (ThrowdownPlayer player : this.players()) {
             if (!player.isEliminated()) playersAlive.add(player);
         }
 
@@ -323,7 +319,7 @@ public class ThrowdownGame extends FFAGame<ThrowdownPlayer, ThrowdownMap> {
             Component titleToDisplay = Component.text("ROUND OVER")
                     .decorate(TextDecoration.BOLD).color(NamedTextColor.GREEN);
 
-            Component subtitleToDisplay = Component.text(player.getName()).color(NamedTextColor.GREEN).append(
+            Component subtitleToDisplay = Component.text(player.name()).color(NamedTextColor.GREEN).append(
                     Component.text(" has won the the round!").color(NamedTextColor.WHITE)).decorate(TextDecoration.BOLD);
 
             getGameManager().sendGlobalTitle(Title.title(titleToDisplay, subtitleToDisplay,
@@ -333,7 +329,7 @@ public class ThrowdownGame extends FFAGame<ThrowdownPlayer, ThrowdownMap> {
             getGameManager().sendGlobalMessage(
                     Component.newline()
                             .append(Component.text("ROUND WIN > ").decorate(TextDecoration.BOLD).color(NamedTextColor.WHITE))
-                            .append(Component.text(player.getName()).decorate(TextDecoration.BOLD).color(NamedTextColor.GREEN))
+                            .append(Component.text(player.name()).decorate(TextDecoration.BOLD).color(NamedTextColor.GREEN))
                             .append(Component.text(" has won the round!").color(NamedTextColor.WHITE))
                             .append(Component.newline())
             );
@@ -383,28 +379,30 @@ public class ThrowdownGame extends FFAGame<ThrowdownPlayer, ThrowdownMap> {
     }
 
 
-    public List<Location> sortSpawns() {
+    public List<FFASpawnpoint> sortSpawns() {
 
-        List<Location> roundSpawnList = new ArrayList<>(spawns);
-        List<Location> spawnOrder = new ArrayList<>();
+        List<FFASpawnpoint> roundSpawnList = new ArrayList<>(spawns);
+        List<FFASpawnpoint> spawnOrder = new ArrayList<>();
 
         // Select the first spawn
-        Comparator<Location> byDistanceFromCenter =
-                (Location loc1, Location loc2) -> Double.compare(loc1.distanceSquared(getMap().getMapCentre()), loc2.distanceSquared(getMap().getMapCentre()));
+        Comparator<FFASpawnpoint> byDistanceFromCenter =
+                (FFASpawnpoint loc1, FFASpawnpoint loc2) -> Double.compare(loc1.location().distanceSquared(this.getMap().getMapCentre()),
+                        loc2.location().distanceSquared(this.getMap().getMapCentre()));
+
         roundSpawnList.sort(byDistanceFromCenter);
         Collections.reverse(roundSpawnList);
 
         spawnOrder.add(roundSpawnList.get(0));
         roundSpawnList.remove(0);
 
-        while (spawnOrder.size() < getPlayers().size()) {
+        while (spawnOrder.size() < this.players().size()) {
             double minDistanceFromSpawns = 0;
-            Location spawnSelected = null;
-            for (Location spawn : new ArrayList<>(roundSpawnList)) {
+            FFASpawnpoint spawnSelected = null;
+            for (FFASpawnpoint spawn : new ArrayList<>(roundSpawnList)) {
                 double spawnMinDistanceFromSpawns = 300000;
-                for (Location spawnAlreadySelected : spawnOrder) {
-                    if (spawn.distanceSquared(spawnAlreadySelected) < spawnMinDistanceFromSpawns) {
-                        spawnMinDistanceFromSpawns = spawn.distanceSquared(spawnAlreadySelected);
+                for (FFASpawnpoint spawnAlreadySelected : spawnOrder) {
+                    if (spawn.location().distanceSquared(spawnAlreadySelected.location()) < spawnMinDistanceFromSpawns) {
+                        spawnMinDistanceFromSpawns = spawn.location().distanceSquared(spawnAlreadySelected.location());
                     }
                 }
                 if (spawnMinDistanceFromSpawns > minDistanceFromSpawns) {
@@ -490,7 +488,7 @@ public class ThrowdownGame extends FFAGame<ThrowdownPlayer, ThrowdownMap> {
 
         // If sudden death border is enabled
         if (suddenDeathBorderEnabled) {
-            suddenDeathBorder = getMap().getSuddenDeathBorder();
+            suddenDeathBorder = this.getMap().getSuddenDeathBorder(getGameManager());
             suddenDeathBorder.activateBorder();
         }
 
@@ -521,12 +519,12 @@ public class ThrowdownGame extends FFAGame<ThrowdownPlayer, ThrowdownMap> {
     }
 
     public List<ThrowdownPlayer> getSortedPlayersIncludingEliminated() {
-        List<ThrowdownPlayer> playerList = new ArrayList<>(getPlayers());
+        List<ThrowdownPlayer> playerList = new ArrayList<>(this.players());
         playerList.sort(Comparator.comparing(ThrowdownPlayer::isEliminated)
                 .thenComparing(Comparator.comparingInt(ThrowdownPlayer::getRoundsWon).reversed())
                 .thenComparing(Comparator.comparingInt(ThrowdownPlayer::getKills).reversed())
                 .thenComparing(Comparator.comparingInt(ThrowdownPlayer::getPlayerSecondsAlive).reversed())
-                .thenComparing(ThrowdownPlayer::getName)
+                .thenComparing(ThrowdownPlayer::name)
         );
         return playerList;
     }

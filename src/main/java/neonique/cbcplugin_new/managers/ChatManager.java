@@ -2,10 +2,9 @@ package neonique.cbcplugin_new.managers;
 
 import io.papermc.paper.event.player.AsyncChatEvent;
 import neonique.cbcplugin_new.CBCPlugin;
-import neonique.cbcplugin_new.enums.ChatType;
-import neonique.cbcplugin_new.gamemodes._base.CBCTeam;
-import neonique.cbcplugin_new.gamemodes._base.Game;
-import neonique.cbcplugin_new.playerclasses.CBCPlayer;
+import neonique.cbcplugin_new.core.CBCTeam;
+import neonique.cbcplugin_new.core.Game;
+import neonique.cbcplugin_new.core.CBCPlayer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -54,9 +53,9 @@ public class ChatManager implements Listener {
         CBCPlayer cbcPlayer = gameManager.getPlayer(player);
 
         // Check if player has a team
-        if (cbcPlayer.getTeam() == null) return;
-        CBCTeam<?> team = cbcPlayer.getTeam();
-        NamedTextColor color = cbcPlayer.getTeam().getColor();
+        if (cbcPlayer.team() == null) return;
+        CBCTeam<?> team = cbcPlayer.team();
+        NamedTextColor color = cbcPlayer.team().textColor();
 
         // Get current message
         Component message = e.message();
@@ -64,7 +63,7 @@ public class ChatManager implements Listener {
         Component newMsg = getChatComponentWithTeam(player, message, team);
 
         // Only send current messages to teammates
-        for (CBCPlayer teammate : team.getOnlinePlayers()) {
+        for (CBCPlayer teammate : team.onlinePlayers()) {
             Player teammateEntity = teammate.getPlayer();
             teammateEntity.sendMessage(newMsg);
         }
@@ -81,12 +80,12 @@ public class ChatManager implements Listener {
     public Component getChatComponentWithTeam (Player player, Component message, CBCTeam<?> team) {
 
         // Add team component to the message
-        Component msg = getTeamComponent(team.getColor());
+        Component msg = getTeamComponent(team.textColor());
 
         msg = msg.append(Component.text("<").color(NamedTextColor.WHITE)).append(
-                Component.text(team.getPrefix() + " ").color(team.getColor()).decorate(TextDecoration.BOLD)
+                Component.text(team.prefix() + " ").color(team.textColor()).decorate(TextDecoration.BOLD)
         ).append(
-                player.displayName().color(team.getColor())
+                player.displayName().color(team.textColor())
         ).append(
                 Component.text("> ").color(NamedTextColor.WHITE)
         ).append(message.color(NamedTextColor.WHITE));

@@ -1,9 +1,7 @@
 package neonique.cbcplugin_new.gamemodes.ctf;
 
-import neonique.cbcplugin_new.gamemodes._base.BaseTeamGameCommands;
-import neonique.cbcplugin_new.gamemodes._base.CBCTeam;
-import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.managers.CombatManager;
+import neonique.cbcplugin_new.core.BaseTeamGameCommands;
+import neonique.cbcplugin_new.core.CBCTeam;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 
@@ -13,8 +11,8 @@ public class CTFGameCommands extends BaseTeamGameCommands {
 
     private final CTFGame game;
 
-    public CTFGameCommands(GameManager gm, CombatManager wm, CTFGame game) {
-        super(gm, wm, game);
+    public CTFGameCommands(CTFGame game) {
+        super(game);
         this.game = game;
     }
 
@@ -93,7 +91,7 @@ public class CTFGameCommands extends BaseTeamGameCommands {
         CTFTeam ctfTeam = game.getTypedTeam(team);
         ctfTeam.setFlagsLeft(newFlagAmount);
 
-        sendColorMessage(user, "Set flags left amount for " + ctfTeam.getTeamName() + " Team to " + newFlagAmount + "!", NamedTextColor.GREEN);
-        broadcastAction(user, "set flags left amount for " + ctfTeam.getTeamName() + " Team to " + newFlagAmount);
+        sendColorMessage(user, "Set flags left amount for " + ctfTeam.name() + " Team to " + newFlagAmount + "!", NamedTextColor.GREEN);
+        broadcastAction(user, "set flags left amount for " + ctfTeam.name() + " Team to " + newFlagAmount);
     }
 }

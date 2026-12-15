@@ -1,35 +1,34 @@
 package neonique.cbcplugin_new.gamemodes.assassin;
 
 import neonique.cbcplugin_new.CBCPlugin;
-import neonique.cbcplugin_new.gamemodes.CBCGamemode;
-import neonique.cbcplugin_new.gamemodes.GameContext;
+import neonique.cbcplugin_new.core.FFAGame;
+import neonique.cbcplugin_new.core.CBCGamemode;
+import neonique.cbcplugin_new.core.FFAGameContext;
 import neonique.cbcplugin_new.gamemodes._base.*;
 import neonique.cbcplugin_new.listeners.gamemodes.PlayerNoMove;
 import neonique.cbcplugin_new.managers.GameBossBarManager;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.managers.CombatManager;
-import neonique.cbcplugin_new.playerclasses.CBCPlayer;
+import neonique.cbcplugin_new.combat.CombatManager;
+import neonique.cbcplugin_new.mapconfig.CBCMap;
 import neonique.cbcplugin_new.resourcepack.ResourcePackManager;
 import neonique.cbcplugin_new.scoreboard.CBCScoreboardManager;
 import neonique.cbcplugin_new.scoreboard.CBCScoreboardTeam;
 import neonique.cbcplugin_new.tasks.gamemodetasks.IncrementGameTimeTask;
-import neonique.cbcplugin_new.tasks.gamemodetasks.assassin.AssassinGlowUpdateTask;
-import neonique.cbcplugin_new.tasks.gamemodetasks.assassin.AssassinStartGameTimer;
-import neonique.cbcplugin_new.tasks.gamemodetasks.assassin.AssassinTargetChangeTimer;
+import neonique.cbcplugin_new.gamemodes.assassin.tasks.AssassinGlowUpdateTask;
+import neonique.cbcplugin_new.gamemodes.assassin.tasks.AssassinStartGameTimer;
+import neonique.cbcplugin_new.gamemodes.assassin.tasks.AssassinTargetChangeTimer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerMoveEvent;
-import org.bukkit.scoreboard.Scoreboard;
-import org.bukkit.scoreboard.ScoreboardManager;
-import org.bukkit.scoreboard.Team;
 
 import java.util.*;
 
-public class AssassinGame extends FFAGame<AssassinPlayer, AssassinMap> {
+public class AssassinGame extends FFAGame<AssassinPlayer> {
 
     // Map related variables
+    private AssassinMapData mapData;
     private List<AssassinSpawn> spawns;
     private double targetSpawnDistance;
 
@@ -37,7 +36,7 @@ public class AssassinGame extends FFAGame<AssassinPlayer, AssassinMap> {
     private int targetsToKill;
     private int targetChangeTimer;
 
-    // Other variables
+    // Scoreboard variables
     private CBCScoreboardTeam inGameTeam;
     private final ResourcePackManager resourcePackManager;
 
@@ -59,7 +58,7 @@ public class AssassinGame extends FFAGame<AssassinPlayer, AssassinMap> {
     }
 
     @Override
-    public AssassinPlayer createGamemodePlayer (Player playerEntity) {
+    public AssassinPlayer createPlayer(Player playerEntity) {
         return new AssassinPlayer(this, getGameManager(), getCombatManager(), playerEntity);
     }
 
@@ -74,56 +73,45 @@ public class AssassinGame extends FFAGame<AssassinPlayer, AssassinMap> {
     }
 
     @Override
-    public void setupGame (GameContext ctx) {
+    public CBCMap getMap() {
+        return mapData.mapData();
+    }
+
+    @Override
+    public void setupGame (FFAGameContext ctx) {
 
         final GameManager gameManager = getGameManager();
         final CombatManager combatManager = getCombatManager();
         final World world = getWorld();
 
-        // Setup map
-        AssassinMap map = (AssassinMap) ctx.getMap();
-        setupMap(map);
+        // Create players
+        createPlayers(ctx.players());
 
-        // Setup default game variables
-        setupDefaultGameVars(ctx.getBoolVars(), ctx.getIntVars(), ctx.getStringVars());
+        // Set up game settings
+        AssassinSettings gameSettings = (AssassinSettings) ctx.gameSettings();
+        targetsToKill = gameSettings.targetsToKill();
+        targetChangeTimer = gameSettings.targetChangeTimer();
+
+        // Setup map
+        setupMap(ctx);
 
         // Set gamemode information
         createHeaderTitle();
 
         // Enable weapons
-        combatManager.activateWeapons();
-        gameManager.resetPlayerList();
-
-        // Setup gamemode game variables
-        targetsToKill = ctx.getIntVars().getOrDefault("targetsToKill", 16);
-        targetChangeTimer = ctx.getIntVars().getOrDefault("targetChangeTimer", 60);
-
-        // Create players
-        createPlayers(ctx.getPlayers());
-        teleportSpectators();
+        combatManager.activate(this);
 
         // Teleport players to spawns
-        map.fillBlocksAtStart();
+        setupPlayers();
+        updatePlacements();
 
-        List<AssassinSpawn> gameStartSpawns = sortSpawns();
-        List<AssassinPlayer> shuffledPlayers = getPlayers();
-        Collections.shuffle(shuffledPlayers);
-        int spawnNum = 0;
-        for (AssassinPlayer player : shuffledPlayers) {
-            if (!player.isOnline()) continue;
-            player.teleportPlayerToSpawn(gameStartSpawns.get(spawnNum), map.getMapCentre());
-            player.playerSetupGame();
-            spawnNum++;
-        }
-
+        // Create scoreboard team to mark players in game
         CBCScoreboardManager sbManager = gameManager.getCbcScoreboardManager();
-        CBCScoreboardTeam inGameTeam = new CBCScoreboardTeam(sbManager, "01players");
+        inGameTeam = new CBCScoreboardTeam(sbManager, "01players");
         inGameTeam.setColor(NamedTextColor.AQUA);
         inGameTeam.setSeeFriendlyInvisiblesEnabled(false);
         inGameTeam.setFriendlyFireEnabled(true);
         sbManager.registerTeam(inGameTeam);
-
-        updatePlacements();
 
         // Create Bossbar/Sidebar managers
         createUIManagers();
@@ -131,12 +119,11 @@ public class AssassinGame extends FFAGame<AssassinPlayer, AssassinMap> {
         // Set up glow manager
         glowManager = new AssassinGlowManager(world, this);
         glowManager.activate();
-
         glowUpdateTask = new AssassinGlowUpdateTask(this);
         glowUpdateTask.runTaskTimer(CBCPlugin.getPlugin(), 0, 10);
 
         // Set player's targets
-        for (AssassinPlayer player : getPlayers()) {
+        for (AssassinPlayer player : this.players()) {
             player.newTarget(false);
             inGameTeam.addEntityUUID(player.getUUID());
         }
@@ -153,16 +140,33 @@ public class AssassinGame extends FFAGame<AssassinPlayer, AssassinMap> {
 
     }
 
+    private void setupPlayers () {
+
+        List<AssassinSpawn> gameStartSpawns = sortSpawns();
+        List<AssassinPlayer> shuffledPlayers = this.players();
+        Collections.shuffle(shuffledPlayers);
+        for (int spawnNum = 0; spawnNum < shuffledPlayers.size(); spawnNum++) {
+            AssassinSpawn spawn = gameStartSpawns.get(spawnNum);
+            AssassinPlayer player = shuffledPlayers.get(spawnNum);
+            player.teleportPlayerToSpawn(spawn, getMap().getMapCentre());
+            player.playerSetupGame();
+        }
+
+    }
+
+    private void setupMap (FFAGameContext ctx) {
+        mapData = (AssassinMapData) ctx.mapData();
+        spawns = mapData.getAssassinSpawns(this);
+        targetSpawnDistance = mapData.spawnTargetRadius();
+    }
+
     public void startGame () {
 
-        getMap().fillBlocksAtEnd();
-
         // Allow players to move
-        PlayerMoveEvent.getHandlerList().unregister(noMoveListener);
         noMoveListener = null;
 
         // Initialise all players
-        for (AssassinPlayer player : getPlayers()) {
+        for (AssassinPlayer player : this.players()) {
             if (!player.isOnline()) return;
             player.playerStartGame();
         }
@@ -172,6 +176,7 @@ public class AssassinGame extends FFAGame<AssassinPlayer, AssassinMap> {
         // Timer that changes target of players if they fail to kill their target within a certain time period
         AssassinTargetChangeTimer targetChangeTimerTask = new AssassinTargetChangeTimer(this);
         targetChangeTimerTask.runTaskTimer(CBCPlugin.getPlugin(), 20, 20);
+
     }
 
     public List<AssassinSpawn> sortSpawns() {
@@ -181,14 +186,14 @@ public class AssassinGame extends FFAGame<AssassinPlayer, AssassinMap> {
 
         // Select the first spawn
         Comparator<AssassinSpawn> byDistanceFromCenter =
-                (AssassinSpawn loc1, AssassinSpawn loc2) -> Double.compare(loc1.distanceSquared(getMap().getMapCentre()), loc2.distanceSquared(getMap().getMapCentre()));
+                (AssassinSpawn loc1, AssassinSpawn loc2) -> Double.compare(loc1.distanceSquared(this.getMap().getMapCentre()), loc2.distanceSquared(this.getMap().getMapCentre()));
         roundSpawnList.sort(byDistanceFromCenter);
         Collections.reverse(roundSpawnList);
 
         spawnOrder.add(roundSpawnList.get(0));
         roundSpawnList.remove(0);
 
-        while (spawnOrder.size() < getPlayers().size()) {
+        while (spawnOrder.size() < this.players().size()) {
             double minDistanceFromSpawns = 0;
             AssassinSpawn spawnSelected = null;
             for (AssassinSpawn spawn : new ArrayList<>(roundSpawnList)) {
@@ -210,17 +215,9 @@ public class AssassinGame extends FFAGame<AssassinPlayer, AssassinMap> {
         return spawnOrder;
     }
 
-    public void setupMap (AssassinMap map) {
-
-        super.setupMap(map);
-        spawns = map.getAssassinSpawns();
-        targetSpawnDistance = map.getTargetDistance();
-
-    }
-
     public List<AssassinPlayer> getPlayersByTargets () {
 
-        List<AssassinPlayer> sortedPlayerList = new ArrayList<>(getPlayers());
+        List<AssassinPlayer> sortedPlayerList = new ArrayList<>(this.players());
         sortedPlayerList.sort(Comparator.comparingInt(AssassinPlayer::getTargetsLeft));
 
         return sortedPlayerList;
@@ -256,9 +253,9 @@ public class AssassinGame extends FFAGame<AssassinPlayer, AssassinMap> {
         }
     }
 
-    public void resetGame() {
+    public void stop() {
 
-        super.resetGame();
+        super.stop();
 
         PlayerMoveEvent.getHandlerList().unregister(noMoveListener);
 
@@ -274,28 +271,20 @@ public class AssassinGame extends FFAGame<AssassinPlayer, AssassinMap> {
     }
 
     @Override
-    public void playerLeaveServer(Player player) {
-        super.playerLeaveServer(player);
+    public void playerLeaveServer(Player playerEntity) {
+        super.playerLeaveServer(playerEntity);
 
-        UUID offlinePlayerId = player.getUniqueId();
-
-        // Check if game has already had a winner
         if (getWinner() != null) return;
 
-        // Check if player is a player
-        for (Player playerEntity : getGameManager().getPlayerEntities()) {
-            if (playerEntity.getUniqueId().equals(offlinePlayerId)) {
-                CBCPlayer cbcplayer = getGameManager().getPlayer(playerEntity);
-                // Check if player is the target of any assassins, if so change their targets
-                for (AssassinPlayer assassinPlayer : getPlayers()) {
-                    if (assassinPlayer.getCurrentTarget() == cbcplayer) {
-                        // Change player's target
-                        if (assassinPlayer.isOnline()) {
-                            Player assassinPlayerEntity = assassinPlayer.getPlayer();
-                            assassinPlayerEntity.sendMessage(Component.text("Your target disconnected, so you've been given a new one!").color(NamedTextColor.YELLOW));
-                        }
-                        assassinPlayer.newTarget(true);
+        AssassinPlayer player = getPlayer(playerEntity);
+        if (player != null) {
+            for (AssassinPlayer p : this.players()) {
+                if (p.getCurrentTarget() == player) {
+                    if (p.isOnline()) {
+                        Player assassinPlayerEntity = p.getPlayer();
+                        assassinPlayerEntity.sendMessage(Component.text("Your current target disconnected, so you've been given a new one.").color(NamedTextColor.YELLOW));
                     }
+                    p.newTarget(true);
                 }
             }
         }

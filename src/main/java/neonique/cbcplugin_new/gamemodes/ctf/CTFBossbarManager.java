@@ -1,8 +1,8 @@
 package neonique.cbcplugin_new.gamemodes.ctf;
 
-import neonique.cbcplugin_new.enums.ResourcePackFont;
+import neonique.cbcplugin_new.resourcepack.ResourcePackFont;
 import neonique.cbcplugin_new.managers.GameBossBarManager;
-import neonique.cbcplugin_new.playerclasses.CBCPlayer;
+import neonique.cbcplugin_new.core.CBCPlayer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
@@ -41,10 +41,10 @@ public class CTFBossbarManager extends GameBossBarManager {
         if (game.getWinner() == null) {
             for (CTFTeam team : game.getTeams()) {
 
-                int alive = team.getAlivePlayers().size();
+                int alive = team.alivePlayers().size();
                 Component flagComponent = getTeamStatus(team);
 
-                for (CTFPlayer player : team.getPlayers()) {
+                for (CTFPlayer player : team.players()) {
                     if (!player.isOnline()) continue;
                     Player playerEntity = player.getPlayer();
                     if (player.isEliminated()) {
@@ -52,7 +52,7 @@ public class CTFBossbarManager extends GameBossBarManager {
                             setClientText(playerEntity, 2, smallText("TEAM ELIMINATED").color(NamedTextColor.RED));
                         } else {
                             setClientText(playerEntity, 2, smallText("ELIMINATED - ").color(NamedTextColor.RED).append(
-                                    smallText(checkPlural("%s PLAYER%s LEFT", alive).toUpperCase()).color(team.getColor())));
+                                    smallText(checkPlural("%s PLAYER%s LEFT", alive).toUpperCase()).color(team.textColor())));
                         }
                     } else {
                         setClientText(playerEntity, 2, flagComponent);
@@ -62,9 +62,9 @@ public class CTFBossbarManager extends GameBossBarManager {
 
         } else {
             CTFTeam winner = game.getWinner();
-            for (CTFPlayer player : game.getPlayers()) {
+            for (CTFPlayer player : game.players()) {
                 if (player.isOnline()) {
-                    setClientText(player.getPlayer(), 2, smallText(winner.getTeamName() + " WINS!").color(winner.getColor()));
+                    setClientText(player.getPlayer(), 2, smallText(winner.name() + " WINS!").color(winner.textColor()));
                 }
             }
         }
@@ -104,7 +104,7 @@ public class CTFBossbarManager extends GameBossBarManager {
     public Component getTeamStatus (CTFTeam team) {
 
         Component flagComponent = Component.text("");
-        TextColor teamColor = team.getColor();
+        TextColor teamColor = team.textColor();
         int flagsLeft = team.getFlagsLeft();
 
         if (flagsLeft > 0)
@@ -113,24 +113,24 @@ public class CTFBossbarManager extends GameBossBarManager {
                 if (flagHolder != null) {
                     flagComponent = smallText("!! ").color(NamedTextColor.RED).append(
                                     smallText("FLAG STOLEN BY ").color(teamColor)
-                            .append(flagHolder.getNameComponent(ResourcePackFont.SMALL_5X5))
+                            .append(flagHolder.nameComponent(ResourcePackFont.SMALL_5X5))
                             .append(smallText(checkPlural(" - %s FLAG%s REMAINING", flagsLeft)
                                     .toUpperCase()).color(teamColor)));
                 }
             } else {
                 flagComponent = smallText(checkPlural("FLAG SAFE AT BASE - %s FLAG%s REMAINING", flagsLeft))
-                        .color(team.getColor());
+                        .color(team.textColor());
             }
         else {
-            int alive = team.getAlivePlayers().size();
+            int alive = team.alivePlayers().size();
             if (alive > 1) {
                 flagComponent = smallText("FINAL LIFE - NO FLAGS REMAINING - ").color(NamedTextColor.GOLD).append(
-                        smallText(alive + " PLAYERS LEFT").color(team.getColor())
+                        smallText(alive + " PLAYERS LEFT").color(team.textColor())
                 );
             }
             else {
                 flagComponent = smallText("FINAL LIFE - NO FLAGS REMAINING - ").color(NamedTextColor.GOLD).append(
-                        smallText("LAST PLAYER ALIVE").color(team.getColor())
+                        smallText("LAST PLAYER ALIVE").color(team.textColor())
                 );
             }
         }
@@ -159,7 +159,7 @@ public class CTFBossbarManager extends GameBossBarManager {
 
             Component teamComponent = Component.text("");
 
-            Collection<CTFPlayer> players = team.getPlayers();
+            Collection<CTFPlayer> players = team.players();
 
             for (CBCPlayer player : players) {
 
@@ -181,10 +181,10 @@ public class CTFBossbarManager extends GameBossBarManager {
                 // Create component
                 Component playerComponent;
                 if (game.getGameLength() == 0) {
-                    playerComponent = getPlayerHeadDisplay(player, healthDec, player.isOnline(), team.getColor());
+                    playerComponent = getPlayerHeadDisplay(player, healthDec, player.isOnline(), team.textColor());
                 }
                 else {
-                    playerComponent = getPlayerHeadDisplay(player, healthDec, player.isAlive(), team.getColor());
+                    playerComponent = getPlayerHeadDisplay(player, healthDec, player.isAlive(), team.textColor());
                 }
 
                 teamComponent = teamComponent.append(playerComponent);

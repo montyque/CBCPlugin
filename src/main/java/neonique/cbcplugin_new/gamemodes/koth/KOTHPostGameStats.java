@@ -1,9 +1,9 @@
 package neonique.cbcplugin_new.gamemodes.koth;
 
-import neonique.cbcplugin_new.gamemodes._base.CBCTeam;
+import neonique.cbcplugin_new.core.CBCTeam;
 import neonique.cbcplugin_new.gamemodes._base.PlayerStatObject;
 import neonique.cbcplugin_new.gamemodes._base.PostGameStats;
-import neonique.cbcplugin_new.playerclasses.CBCPlayer;
+import neonique.cbcplugin_new.core.CBCPlayer;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -36,7 +36,7 @@ public class KOTHPostGameStats extends PostGameStats {
         this.game = game;
 
         // Sort players on statistics
-        playersList = game.getPlayers();
+        playersList = game.players();
 
         playersByKills = new ArrayList<>();
         playersByTimeInHill = new ArrayList<>();
@@ -132,7 +132,7 @@ public class KOTHPostGameStats extends PostGameStats {
         List<KOTHTeam> teamsByScore = new ArrayList<>(game.getTeamsByScore());
         int i = 0; // Number used to track the amount of teams added to the component - this is used for the dashes between numbers
         for (KOTHTeam team : teamsByScore) {
-            finalScore = finalScore.append(Component.text(team.getScore()).color(team.getColor()));
+            finalScore = finalScore.append(Component.text(team.getScore()).color(team.textColor()));
             i++;
             if (i != teamsByScore.size()) {
                 finalScore = finalScore.append(Component.text("-").color(NamedTextColor.WHITE));
@@ -150,9 +150,9 @@ public class KOTHPostGameStats extends PostGameStats {
 
         // Adding lore fields
         List<Component> loreList = new ArrayList<>();
-        addLoreField(loreList, "Map", game.getMap().getMapName(), NamedTextColor.GREEN);
+        addLoreField(loreList, "Map", game.getMap().name(), NamedTextColor.GREEN);
         if (game.getWinner() != null) {
-            addLoreField(loreList, "Winner", game.getWinner().getTeamName(), game.getWinner().getColor());
+            addLoreField(loreList, "Winner", game.getWinner().name(), game.getWinner().textColor());
         }
         // Add final score to lore
         Component teamScoreLore = Component.text("Score: ").color(NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE);
@@ -163,7 +163,7 @@ public class KOTHPostGameStats extends PostGameStats {
 
         int i = 0; // Number used to track the amount of teams added to the component - this is used for the dashes between numbers
         for (KOTHTeam team : teamsByScore) {
-            teamScoreLore = teamScoreLore.append(Component.text(team.getScore()).color(team.getColor()).decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE));
+            teamScoreLore = teamScoreLore.append(Component.text(team.getScore()).color(team.textColor()).decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE));
             i++;
             if (i != teamsByScore.size()) {
                 teamScoreLore = teamScoreLore.append(Component.text(" - ").color(NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE));
@@ -195,7 +195,7 @@ public class KOTHPostGameStats extends PostGameStats {
         playerItemMeta.setOwningPlayer(player.getOfflinePlayer());
 
         playerItemMeta.displayName(
-                player.getNameComponent().decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE)
+                player.nameComponent().decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE)
         );
 
         List<Component> playerLoreList = new ArrayList<>();
@@ -261,7 +261,7 @@ public class KOTHPostGameStats extends PostGameStats {
         KOTHTeam team = (KOTHTeam) rawTeam;
 
         // Create item for team statistics
-        ItemStack teamItem = team.getItem().clone();
+        ItemStack teamItem = team.getIconItem().clone();
         ItemMeta teamItemMeta = teamItem.getItemMeta();
         List<Component> teamLoreList = new ArrayList<>();
 
@@ -273,7 +273,7 @@ public class KOTHPostGameStats extends PostGameStats {
         addLoreField(teamLoreList, "Max Time Hill Controlled", String.valueOf(team.getSecondsLongestHeldHill()), NamedTextColor.GREEN);
 
         int teamTotalKills = 0;
-        for (CBCPlayer player : team.getPlayers()) {
+        for (CBCPlayer player : team.players()) {
             teamTotalKills += player.getKills();
         }
 
@@ -289,7 +289,7 @@ public class KOTHPostGameStats extends PostGameStats {
 
     public Inventory createInventoryGui(Player user) {
         return inventoryGuiGenerate(user, true,
-                new ArrayList<>(game.getTeams()), new ArrayList<>(game.getPlayers()));
+                new ArrayList<>(game.getTeams()), new ArrayList<>(game.players()));
     }
 
 }

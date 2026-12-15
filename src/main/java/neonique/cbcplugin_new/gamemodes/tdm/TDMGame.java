@@ -1,17 +1,18 @@
 package neonique.cbcplugin_new.gamemodes.tdm;
 
 import neonique.cbcplugin_new.CBCPlugin;
-import neonique.cbcplugin_new.gamemodes.CBCGamemode;
-import neonique.cbcplugin_new.gamemodes.GameContext;
+import neonique.cbcplugin_new.core.TeamGame;
+import neonique.cbcplugin_new.core.TeamLike;
+import neonique.cbcplugin_new.core.CBCGamemode;
+import neonique.cbcplugin_new.core.FFAGameContext;
 import neonique.cbcplugin_new.gamemodes._base.*;
 import neonique.cbcplugin_new.listeners.gamemodes.PlayerNoMove;
-import neonique.cbcplugin_new.lobby.LobbyTeam;
 import neonique.cbcplugin_new.managers.GameBossBarManager;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.managers.CombatManager;
+import neonique.cbcplugin_new.combat.CombatManager;
 import neonique.cbcplugin_new.tasks.gamemodetasks.IncrementGameTimeTask;
-import neonique.cbcplugin_new.tasks.gamemodetasks.tdm.TDMGameTimerTask;
-import neonique.cbcplugin_new.tasks.gamemodetasks.tdm.TDMStartGameTimer;
+import neonique.cbcplugin_new.gamemodes.tdm.tasks.TDMGameTimerTask;
+import neonique.cbcplugin_new.gamemodes.tdm.tasks.TDMStartGameTimer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -39,7 +40,7 @@ public class TDMGame extends TeamGame<TDMPlayer, TDMMap, TDMTeam> {
     // Map related variables
     protected boolean randomSpawnsEnabled;
     protected List<TDMSpawn> spawns;
-    protected HashMap<String, Set<Location>> teamSpawns;
+    protected Map<String, List<Location>> teamSpawns;
 
     // Event listeners and tasks
     protected TDMStartGameTimer startGameTimer;
@@ -56,15 +57,12 @@ public class TDMGame extends TeamGame<TDMPlayer, TDMMap, TDMTeam> {
     }
 
     @Override
-    public TDMTeam createGamemodeTeam (LobbyTeam team, int teamNum) {
-        return new TDMTeam(this, team.getTeamId(),
-                Integer.toString(teamNum), team.getTeamName(), team.getColor(),
-                team.getPrefix(), team.getItem(), team.getGlassHead()
-        );
+    public TDMTeam createGamemodeTeam (TeamLike team, int teamNum) {
+        return new TDMTeam(this, team, Integer.toString(teamNum));
     }
 
     @Override
-    public TDMPlayer createGamemodePlayer (Player playerEntity) {
+    public TDMPlayer createPlayer(Player playerEntity) {
         return new TDMPlayer(this, getGameManager(), getCombatManager(), playerEntity);
     }
 
@@ -79,7 +77,7 @@ public class TDMGame extends TeamGame<TDMPlayer, TDMMap, TDMTeam> {
     }
 
     @Override
-    public void setupGame (GameContext ctx) {
+    public void setupGame (FFAGameContext ctx) {
 
         final GameManager gameManager = getGameManager();
         final CombatManager combatManager = getCombatManager();
@@ -94,8 +92,7 @@ public class TDMGame extends TeamGame<TDMPlayer, TDMMap, TDMTeam> {
         createHeaderTitle();
 
         // Enable weapons
-        combatManager.activateWeapons();
-        gameManager.resetPlayerList();
+        combatManager.activate(this);
 
         // Setup gamemode specific game variables
         gameByTimer = ctx.getBoolVars().getOrDefault("gameByTimer", true);
@@ -108,7 +105,7 @@ public class TDMGame extends TeamGame<TDMPlayer, TDMMap, TDMTeam> {
         playersGlow = ctx.getBoolVars().getOrDefault("playersGlow", true);
 
         // Setup game commands
-        setGameCommands(new TDMGameCommands(gameManager, combatManager, this));
+        setGameCommands(new TDMGameCommands(this));
 
         createTeams(ctx.getTeams());
         teleportSpectators();
@@ -116,13 +113,13 @@ public class TDMGame extends TeamGame<TDMPlayer, TDMMap, TDMTeam> {
         // Teleport all players
         for (TDMTeam team : getTeams()) {
 
-            team.setSpawns(teamSpawns.get(team.getTeamId()));
+            team.setSpawns(teamSpawns.get(team.id()));
             List<Location> teamSpawnList = new ArrayList<>(team.getSpawns());
             Collections.shuffle(teamSpawnList);
 
             // Spawn each player in the team in different spawnpoints
             int playerinc = 0;
-            for (TDMPlayer player : team.getPlayers()) {
+            for (TDMPlayer player : team.players()) {
                 player.resetPlayer();
                 player.teleportPlayerToSpawn(teamSpawnList.get(playerinc % teamSpawnList.size()));
                 playerinc++;
@@ -159,7 +156,7 @@ public class TDMGame extends TeamGame<TDMPlayer, TDMMap, TDMTeam> {
         // Get random spawns
         if (map.isRandomSpawnsEnabled()) {
             randomSpawnsEnabled = true;
-            spawns = map.getRandomSpawns();
+            spawns = map.getRandomSpawns(this);
         } else {
             randomSpawnsEnabled = false;
         }
@@ -168,14 +165,14 @@ public class TDMGame extends TeamGame<TDMPlayer, TDMMap, TDMTeam> {
 
     public void startGame () {
 
-        getMap().fillBlocksAtEnd();
+        this.getMap().fillBlocksAtEnd();
 
         PlayerMoveEvent.getHandlerList().unregister(playerNoMoveListener);
         playerNoMoveListener = null;
 
         // Initialise all players
         for (TDMTeam team : getTeams()) {
-            for (TDMPlayer player : team.getPlayers()) {
+            for (TDMPlayer player : team.players()) {
                 if (player.isOnline()) {
                     player.playerRefresh();
                 }
@@ -309,7 +306,7 @@ public class TDMGame extends TeamGame<TDMPlayer, TDMMap, TDMTeam> {
             Collections.shuffle(teamSpawnList);
 
             int playerInc = 0;
-            for (TDMPlayer player : team.getOnlinePlayers()) {
+            for (TDMPlayer player : team.onlinePlayers()) {
                 if (player.isRespawning()) {
                     getCombatManager().playerRespawn(player);
                 } else {
@@ -364,15 +361,15 @@ public class TDMGame extends TeamGame<TDMPlayer, TDMMap, TDMTeam> {
         super.gameWon(team);
 
         // Add bonus points for winning
-        for (TDMPlayer player : team.getPlayers()) {
+        for (TDMPlayer player : team.players()) {
             player.addGamePoints(40);
         }
 
     }
 
-    public void resetGame() {
+    public void stop() {
 
-        super.resetGame();
+        super.stop();
 
         cancelTask(startGameTimer);
         cancelTask(tdmGameTimerTask);

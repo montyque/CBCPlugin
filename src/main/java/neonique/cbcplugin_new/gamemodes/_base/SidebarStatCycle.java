@@ -1,8 +1,9 @@
 package neonique.cbcplugin_new.gamemodes._base;
 
 import neonique.cbcplugin_new.CBCPlugin;
-import neonique.cbcplugin_new.enums.PlayerHeadType;
-import neonique.cbcplugin_new.playerclasses.CBCPlayer;
+import neonique.cbcplugin_new.core.Game;
+import neonique.cbcplugin_new.resourcepack.PlayerHeadType;
+import neonique.cbcplugin_new.core.CBCPlayer;
 import neonique.cbcplugin_new.resourcepack.ResourcePackManager;
 import neonique.cbcplugin_new.util.TextUtil;
 import net.kyori.adventure.text.Component;
@@ -13,7 +14,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
-import static neonique.cbcplugin_new.resourcepack.ResourcePackManager.normalText;
 import static neonique.cbcplugin_new.resourcepack.ResourcePackManager.smallText;
 import static neonique.cbcplugin_new.util.TextUtil.getComponentSpaceOfLength;
 import static neonique.cbcplugin_new.util.TextUtil.timerToText;
@@ -98,8 +98,8 @@ public class SidebarStatCycle<T extends CBCPlayer> {
         playerComponent = playerComponent.append(getComponentSpaceOfLength(4));
 
         // Add player name
-        String playerName = player.getName();
-        playerComponent = playerComponent.append(player.getNameComponent());
+        String playerName = player.name();
+        playerComponent = playerComponent.append(player.nameComponent());
 
         // Add space to make names even
         int playerNameLength = TextUtil.getPixelLengthOfText(playerName);

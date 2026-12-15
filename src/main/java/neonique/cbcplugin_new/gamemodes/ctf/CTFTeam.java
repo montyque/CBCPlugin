@@ -1,7 +1,8 @@
 package neonique.cbcplugin_new.gamemodes.ctf;
 
-import neonique.cbcplugin_new.gamemodes._base.CBCTeam;
-import neonique.cbcplugin_new.playerclasses.CBCPlayer;
+import neonique.cbcplugin_new.core.CBCTeam;
+import neonique.cbcplugin_new.core.TeamLike;
+import neonique.cbcplugin_new.core.CBCPlayer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -34,21 +35,19 @@ public class CTFTeam extends CBCTeam<CTFPlayer> {
     // Flag related variables
     private int flagsLeft;
     private boolean playersRespawn = true;
-    protected CTFPlayer flagHolder = null;
+    private CTFPlayer flagHolder = null;
     private UUID hologramUUID = null;
 
     private Location flagLocation;
-    private Set<Location> teamSpawns;
+    private List<Location> teamSpawns;
 
     // Statistics
-    protected int timesFlagPickedUp = 0;
-    protected int timesFlagCaptured = 0;
-
+    private int timesFlagPickedUp = 0;
+    private int timesFlagCaptured = 0;
     private int teamTimeAlive = 0;
 
-    public CTFTeam(CTFGame game, String teamId, String teamIdNum, String teamName, NamedTextColor teamColor,
-                   String prefix, ItemStack item, ItemStack glassHead) {
-        super(teamId, teamIdNum, teamName, teamColor, prefix, item, glassHead);
+    public CTFTeam (CTFGame game, TeamLike originalTeam, String teamIdNum) {
+        super(originalTeam, teamIdNum);
         this.game = game;
         flagsLeft = game.getFlagsStart();
     }
@@ -74,7 +73,7 @@ public class CTFTeam extends CBCTeam<CTFPlayer> {
         }
     }
 
-    public void setBaseVariables(Location flagLocation, Set<Location> teamSpawns) {
+    public void setBaseVariables(Location flagLocation, List<Location> teamSpawns) {
         this.flagLocation = flagLocation;
         this.teamSpawns = teamSpawns;
 
@@ -101,7 +100,7 @@ public class CTFTeam extends CBCTeam<CTFPlayer> {
         hologramUUID = hologram.getUniqueId();
 
         hologram.setCustomNameVisible(true);
-        hologram.customName(Component.text("⚑ " + getTeamName() + " Flag ⚑").color(getColor()).decorate(TextDecoration.BOLD));
+        hologram.customName(Component.text("⚑ " + name() + " Flag ⚑").color(textColor()).decorate(TextDecoration.BOLD));
 
     }
 
@@ -111,13 +110,13 @@ public class CTFTeam extends CBCTeam<CTFPlayer> {
 
         // Play sound and title to all players on team
         Title title = Title.title(
-                Component.text("Your flag was picked up!").color(getColor()).decorate(TextDecoration.BOLD),
+                Component.text("Your flag was picked up!").color(textColor()).decorate(TextDecoration.BOLD),
                 Component.text("picked up by ").color(NamedTextColor.WHITE)
-                        .append(player.getNameComponent()),
+                        .append(player.nameComponent()),
                 Title.Times.times(Duration.ofMillis(150), Duration.ofMillis(1000), Duration.ofMillis(150))
         );
 
-        for (CTFPlayer teamPlayer : getPlayers()) {
+        for (CTFPlayer teamPlayer : players()) {
             if (teamPlayer.isOnline()) {
 
                 Set<Player> glowingPlayers = teamPlayer.getGlowingPlayers();
@@ -157,7 +156,7 @@ public class CTFTeam extends CBCTeam<CTFPlayer> {
             flagLocation.getBlock().setType(Material.AIR);
         }
 
-        for (CTFPlayer player : getPlayers()) {
+        for (CTFPlayer player : players()) {
             if (!player.isOnline()) continue;
             Set<Player> glowingPlayers = player.getGlowingPlayers();
             game.getGlowManager().updateGlowingList(player.getPlayer(), glowingPlayers);
@@ -200,7 +199,7 @@ public class CTFTeam extends CBCTeam<CTFPlayer> {
         DyeColor bannerSecondaryColor = null;
         PatternType bannerPattern = null;
 
-        switch (getTeamName()) {
+        switch (name()) {
             case "Red":
                 bannerPrimaryColor = Material.RED_BANNER;
                 bannerSecondaryColor = DyeColor.ORANGE;
@@ -244,7 +243,7 @@ public class CTFTeam extends CBCTeam<CTFPlayer> {
         DyeColor bannerSecondaryColor = null;
         PatternType bannerPattern = null;
 
-        switch (getTeamName()) {
+        switch (name()) {
             case "Red":
                 bannerPrimaryColor = Material.RED_BANNER;
                 bannerSecondaryColor = DyeColor.ORANGE;
@@ -280,6 +279,12 @@ public class CTFTeam extends CBCTeam<CTFPlayer> {
         bannerState.update();
 
         // Set direction of banner
+        Rotatable blockData = getRotatable(block);
+
+        block.setBlockData(blockData);
+    }
+
+    private Rotatable getRotatable(Block block) {
         Rotatable blockData = (Rotatable) block.getBlockData();
         float yaw = flagLocation.getYaw() % 360f;
         if (yaw >= (360f / 16f) && yaw < (360f / 16f) * 3f) {
@@ -299,8 +304,7 @@ public class CTFTeam extends CBCTeam<CTFPlayer> {
         } else {
             blockData.setRotation(BlockFace.SOUTH);
         }
-
-        block.setBlockData(blockData);
+        return blockData;
     }
 
     public boolean canRespawn() {
@@ -328,7 +332,7 @@ public class CTFTeam extends CBCTeam<CTFPlayer> {
         // Send message
         game.getGameManager().sendGlobalMessage(
                 Component.newline().append(Component.text("TEAM ELIMINATED > ").color(NamedTextColor.WHITE).decorate(TextDecoration.BOLD))
-                        .append(Component.text(getTeamName() + " Team").color(getColor()))
+                        .append(Component.text(name() + " Team").color(textColor()))
                         .append(Component.text(" has been eliminated!").color(NamedTextColor.WHITE)).append(Component.newline())
         );
 
@@ -343,7 +347,7 @@ public class CTFTeam extends CBCTeam<CTFPlayer> {
         // Send message
         game.getGameManager().sendGlobalMessage(
                 Component.newline().append(Component.text("TEAM REVIVED > ").color(NamedTextColor.WHITE).decorate(TextDecoration.BOLD))
-                        .append(Component.text(getTeamName() + " Team").color(getColor()))
+                        .append(Component.text(name() + " Team").color(textColor()))
                         .append(Component.text(" has been revived!").color(NamedTextColor.WHITE)).append(Component.newline())
         );
 
@@ -358,7 +362,7 @@ public class CTFTeam extends CBCTeam<CTFPlayer> {
     public void checkIfEliminated() {
 
         int nonEliminatedPlayers = 0;
-        for (CTFPlayer player : getPlayers()) {
+        for (CTFPlayer player : players()) {
             if (!player.isEliminated()) {
                 nonEliminatedPlayers++;
             }
@@ -410,7 +414,7 @@ public class CTFTeam extends CBCTeam<CTFPlayer> {
 
     public void allyPickedUpFlag() {
 
-        for (CBCPlayer player : getPlayers()) {
+        for (CBCPlayer player : players()) {
             if (player.isOnline()) {
                 player.getPlayer().playSound(player.getPlayer().getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 300, 2);
             }
@@ -426,11 +430,11 @@ public class CTFTeam extends CBCTeam<CTFPlayer> {
 
         if (flagsLeft == 0) {
             playersRespawn = false;
-            title = Component.text("Your flags are gone!").color(getColor()).decorate(TextDecoration.BOLD);
+            title = Component.text("Your flags are gone!").color(textColor()).decorate(TextDecoration.BOLD);
 
             if (flagCapturer != null) {
                 subtitle = Component.text("Captured by ").color(NamedTextColor.WHITE)
-                        .append(flagCapturer.getNameComponent())
+                        .append(flagCapturer.nameComponent())
                         .append(Component.text(" - no more respawning!").color(NamedTextColor.WHITE));
             } else {
                 subtitle = Component.text("Flag removed by timer").color(NamedTextColor.WHITE)
@@ -445,18 +449,18 @@ public class CTFTeam extends CBCTeam<CTFPlayer> {
         }
         else {
             if (flagCapturer != null) {
-                title = Component.text("Your flag was captured!").color(getColor()).decorate(TextDecoration.BOLD);
+                title = Component.text("Your flag was captured!").color(textColor()).decorate(TextDecoration.BOLD);
                 subtitle = Component.text("Captured by ").color(NamedTextColor.WHITE)
-                        .append(flagCapturer.getNameComponent())
+                        .append(flagCapturer.nameComponent())
                         .append(Component.text(" - " + flagsLeft + " ⚑ left").color(NamedTextColor.WHITE));
             } else {
-                title = Component.text("Flag lost!").color(getColor()).decorate(TextDecoration.BOLD);
+                title = Component.text("Flag lost!").color(textColor()).decorate(TextDecoration.BOLD);
                 subtitle = Component.text("Flag removed by timer ").color(NamedTextColor.WHITE)
                         .append(Component.text(" - " + flagsLeft + " ⚑ left").color(NamedTextColor.WHITE));
             }
         }
 
-        for (CTFPlayer teamPlayer : getPlayers()) {
+        for (CTFPlayer teamPlayer : players()) {
             if (teamPlayer.isOnline()) {
                 Player entity = teamPlayer.getPlayer();
                 entity.playSound(entity.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 200, 1);

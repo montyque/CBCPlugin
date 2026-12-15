@@ -1,38 +1,69 @@
 package neonique.cbcplugin_new;
 
-import neonique.cbcplugin_new.commands.*;
-import neonique.cbcplugin_new.enums.GameState;
+import dev.jorel.commandapi.CommandAPICommand;
+import neonique.cbcplugin_new.combat.display.DeathMessageLoader;
+import neonique.cbcplugin_new.commands.GameCommand;
+import neonique.cbcplugin_new.commands.LobbyCommand;
+import neonique.cbcplugin_new.commands.PracticeCommand;
+import neonique.cbcplugin_new.core.CBCGamemode;
+import neonique.cbcplugin_new.lobby.Lobby;
+import neonique.cbcplugin_new.mapconfig.MapLoader;
+import neonique.cbcplugin_new.mapconfig.MapMechanicLoader;
+import neonique.cbcplugin_new.mapconfig.MapRepository;
+import neonique.cbcplugin_new.practice.PracticeManager;
+import neonique.cbcplugin_new.scoreboard.CBCScoreboardManager;
 import neonique.cbcplugin_new.services.ArmorTrimService;
-import neonique.cbcplugin_new.managers.GameManager;
 import neonique.cbcplugin_new.resourcepack.ResourcePackManager;
-import neonique.cbcplugin_new.services.WeaponPresetService;
-import org.bukkit.Bukkit;
-import org.bukkit.command.PluginCommand;
-import org.bukkit.command.TabExecutor;
-import org.bukkit.configuration.file.FileConfiguration;
+import neonique.cbcplugin_new.session.Session;
+import neonique.cbcplugin_new.session.SessionState;
+import neonique.cbcplugin_new.util.ConfigUtil;
+import neonique.cbcplugin_new.util.VectorUtil;
+import net.kyori.adventure.text.Component;
+import net.megavex.scoreboardlibrary.api.ScoreboardLibrary;
+import net.megavex.scoreboardlibrary.api.exception.NoPacketAdapterAvailableException;
+import net.megavex.scoreboardlibrary.api.noop.NoopScoreboardLibrary;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.Configuration;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
-
+import java.io.FileNotFoundException;
 import java.util.*;
-import java.util.stream.Collectors;
 
 
-public final class CBCPlugin extends JavaPlugin implements Listener {
+public class CBCPlugin extends JavaPlugin implements Listener {
+
+    private static final Set<CBCGamemode> ENABLED_GAMEMODES = Set.of(
+            CBCGamemode.SHOWDOWN
+    );
 
     private static CBCPlugin plugin;
 
-    private static GameManager gameManager;
-    private static ResourcePackManager resourcePackManager;
+    private World world;
 
+    private MapMechanicLoader mechanicLoader;
+    private MapLoader mapLoader;
+    private MapRepository mapRepository;
+
+    private DeathMessageLoader deathMessageLoader;
+
+    private ResourcePackManager resourcePackManager;
     private ArmorTrimService trimService;
-    private WeaponPresetService weaponPresetService;
+    // private WeaponPresetService weaponPresetService;
 
-    private static Set<UUID> gameOperators;
-    private static Set<UUID> gameAdmins;
+    private ScoreboardLibrary scoreboardLibrary;
+    private CBCScoreboardManager scoreboardManager;
+    private PracticeManager practiceManager;
+    private Lobby lobby;
+
+    private Session session;
+    // private GameManager gameManager;
 
     @Override
     public void onEnable() {
@@ -43,57 +74,107 @@ public final class CBCPlugin extends JavaPlugin implements Listener {
         // Create config yml file if not existent
         plugin.saveDefaultConfig();
 
-        System.out.println("=======================================");
-        System.out.println("Starting the Crossbow Champions plugin (1.21.1) developed by Neonique");
+        getLogger().info("=======================================");
+        getLogger().info("Crossbow Champions - A combat Minecraft minigame");
+        getLogger().info("Written by Neonique");
+        getLogger().info("Initialising...");
 
-        // Load permissions from config.yml
-        loadPermissions();
+        getLogger().info("");
 
-        // Print out operator and administrator names
-        List<String> operatorNames = new ArrayList<>(gameOperators).stream().map(uuid -> Bukkit.getOfflinePlayer(uuid).getName()).collect(Collectors.toList());
-        System.out.println("CBC Operators (perms no. 2): " + String.join(", ", operatorNames));
-        List<String> adminNames = new ArrayList<>(gameAdmins).stream().map(uuid -> Bukkit.getOfflinePlayer(uuid).getName()).collect(Collectors.toList());
-        System.out.println("CBC Administrators (perms no. 1): " + String.join(", ", adminNames));
-
-        // Create all required services
-        trimService = new ArmorTrimService();
-
-        weaponPresetService = new WeaponPresetService();
-        weaponPresetService.loadWeaponPresets();
-
-        resourcePackManager = new ResourcePackManager();
+        // Load the world
+        String worldName = ConfigUtil.requireString(getConfig(), "world_name");
+        world = getServer().getWorld(worldName);
+        if (world == null) throw new IllegalStateException("World '" + "' was not found on this server");
+        getLogger().info("Primary world: " + worldName + " has been found.");
 
         // Register join server and leave server listeners
         getServer().getPluginManager().registerEvents(this, this);
 
-        // Create game manager
-        gameManager = new GameManager(this);
+        try {
+            scoreboardLibrary = ScoreboardLibrary.loadScoreboardLibrary(plugin);
+        } catch (NoPacketAdapterAvailableException e) {
+            scoreboardLibrary = new NoopScoreboardLibrary();
+            plugin.getLogger().warning("Server version unsupported, scoreboard functionality will not be visible!");
+        }
 
-        // Register commands
-        registerCommand("lobby", new LobbyCommand(gameManager));
-        registerCommand("practice", new PracticeCommand(gameManager, gameManager.practiceManager));
-        registerCommand("game", new GameCommand(gameManager));
-        registerCommand("chat", new ChatCommand(gameManager, gameManager.getChatManager()));
-        registerCommand("cbcevent", new CBCEventCommand(gameManager));
-        registerCommand("cbcpack", new CBCPackCommand(resourcePackManager));
-        registerCommand("alphaorder", new AlphaOrderCommand());
+        scoreboardManager = new CBCScoreboardManager(getServer().getScoreboardManager());
+        scoreboardManager.activate();
 
-        Objects.requireNonNull(getCommand("getblockcoords")).setExecutor(new GetBlockLocationsCommand());
-        Objects.requireNonNull(getCommand("cbcreload")).setExecutor(new CBCReloadCommand(gameManager));
-        Objects.requireNonNull(getCommand("sidebar")).setExecutor(new SidebarCommand());
+        // Create all required services
+        trimService = new ArmorTrimService();
+        resourcePackManager = new ResourcePackManager();
+        // weaponPresetService = new WeaponPresetService();
 
-        // Print to show finished initialisation
-        System.out.println("Crossbow Champions plugin initialisation finished");
-    }
+        deathMessageLoader = new DeathMessageLoader();
+        try {
+            deathMessageLoader.loadDefaults(getDataFolder());
+        } catch (FileNotFoundException e) {
+            throw new IllegalStateException("deathmessages.yml was not found!");
+        }
 
-    public void registerCommand(String command, TabExecutor commandObject) {
+        // Load maps
+        mechanicLoader = new MapMechanicLoader();
+        mapLoader = new MapLoader(mechanicLoader, deathMessageLoader);
+        mapRepository = new MapRepository();
+        loadMaps();
 
-        // Check if command is registered in config.yml
-        PluginCommand pluginCommand = getCommand(command);
-        if (pluginCommand == null) return;
+        // Create practice manager
+        loadPracticeManager();
+
+        // Create lobby
+        loadLobby();
+
+        // Create single session
+        session = new Session(this, world, scoreboardManager, scoreboardLibrary, lobby, practiceManager);
 
         // Register command
-        pluginCommand.setExecutor(commandObject);
+        registerMainCommand();
+
+        // Print to show finished initialisation
+        getLogger().info("Finished initialising Crossbow Champions!");
+        getLogger().info("=======================================");
+
+    }
+
+    private void registerMainCommand () {
+
+        new CommandAPICommand("cbc")
+                .withSubcommand(new PracticeCommand(practiceManager).get())
+                .withSubcommand(new LobbyCommand(lobby, session).get())
+                .withSubcommand(new GameCommand(session).get())
+                .register(this);
+
+    }
+
+    public void loadMaps () {
+        try {
+            mapLoader.loadAllIntoRepository(getDataFolder(), getLogger(), mapRepository, ENABLED_GAMEMODES);
+        } catch (FileNotFoundException e) {
+            getLogger().warning("The plugin's data folder does not exist");
+        }
+    }
+
+    public void loadPracticeManager () {
+
+        Configuration config = getConfig();
+        ConfigurationSection practiceSection = ConfigUtil.requireConfigurationSection(config, "practice");
+
+        Location portal = VectorUtil.vecToLocation(ConfigUtil.requireVector(practiceSection, "portal"), world);
+        Location hologram = VectorUtil.vecToLocation(ConfigUtil.requireVector(practiceSection, "hologram"), world);
+        Location teleport = VectorUtil.vecToLocation(ConfigUtil.requireVector(practiceSection, "teleport"), world);
+
+        practiceManager = new PracticeManager(this, world, scoreboardManager, mapRepository, portal, hologram, teleport);
+
+    }
+
+    public void loadLobby () {
+
+        Configuration config = getConfig();
+        ConfigurationSection lobbySection = ConfigUtil.requireConfigurationSection(config, "lobby");
+
+        Location teleport = ConfigUtil.requireVector(lobbySection, "teleport").toLocation(world);
+
+        lobby = new Lobby(this, world, scoreboardManager, mapRepository, teleport);
 
     }
 
@@ -101,27 +182,17 @@ public final class CBCPlugin extends JavaPlugin implements Listener {
     public void onDisable() {
 
         // Plugin shutdown logic
-        System.out.println("Shutting down CBC Plugin...");
+        getLogger().info("Shutting down the Crossbow Champions Plugin...");
 
-        gameManager.onServerClose();
+        scoreboardLibrary.close();
 
-        // Check if game is active
-        if (gameManager.getCurrentGame() != null) {
-            System.out.println("Shutting down current game...");
-            gameManager.getCurrentGame().resetGame();
+        // End practice if active
+        if (practiceManager.instanceActive()) {
+            practiceManager.endInstance();
         }
 
-        // Check if lobby is active
-        if (gameManager.getGameState() == GameState.LOBBY) {
-            System.out.println("Shutting down current lobby...");
-            gameManager.stopLobby();
-        }
-
-        // Check if practice is active
-        if (gameManager.isPracticeActive()) {
-            System.out.println("Shutting down practice arena...");
-            gameManager.practiceManager.disable();
-        }
+        // End session
+        session.stateSwitch(SessionState.INACTIVE);
 
     }
 
@@ -129,50 +200,6 @@ public final class CBCPlugin extends JavaPlugin implements Listener {
         return plugin;
     }
 
-    public static ResourcePackManager getResourcePackManager() {
-        return resourcePackManager;
-    }
-
-    public static void loadPermissions () {
-
-        // Open configuration file
-        FileConfiguration configFile = getPlugin().getConfig();
-
-        // Get UUIDs (in string form) of operators and administrators
-        List<String> operatorUUIDs = configFile.getStringList("operators");
-        List<String> adminUUIDs = configFile.getStringList("admins");
-
-        // Convert operator string UUIDs to UUID objects
-        gameOperators = new HashSet<>();
-        for (String uuidString : operatorUUIDs) {
-            // Attempt to convert string to UUID
-            try {
-                UUID uuid = UUID.fromString(uuidString);
-                gameOperators.add(uuid);
-            } catch (IllegalArgumentException ignored) {}
-        }
-
-        // Convert admin string UUIDs to UUID objects
-        gameAdmins = new HashSet<>();
-        for (String uuidString : adminUUIDs) {
-            // Attempt to convert string to UUID
-            try {
-                UUID uuid = UUID.fromString(uuidString);
-                gameAdmins.add(uuid);
-            } catch (IllegalArgumentException ignored) {}
-        }
-
-    }
-
-    public static void savePermissions () {}
-
-    public static boolean isPlayerOperator (UUID uuid) {
-        return gameOperators.contains(uuid);
-    }
-
-    public static boolean isPlayerAdmin (UUID uuid) {
-        return gameAdmins.contains(uuid);
-    }
 
     @EventHandler
     public void playerJoin(PlayerJoinEvent e) {
@@ -187,7 +214,7 @@ public final class CBCPlugin extends JavaPlugin implements Listener {
             public void run() {
                 resourcePackManager.addPlayerHead(playerJoined.getUniqueId(), playerJoined.getName(), plugin);
             }
-        }.runTaskAsynchronously(CBCPlugin.getPlugin());
+        }.runTaskAsynchronously(this);
 
         // Load player's armor trim
         new BukkitRunnable() {
@@ -195,20 +222,9 @@ public final class CBCPlugin extends JavaPlugin implements Listener {
             @Override
             public void run() {
                 trimService.loadPlayerTrimFromFile(playerJoined);
-                gameManager.getGlobalKillsManager().loadPlayerGlobalKills(playerJoined);
+                // gameManager.getGlobalKillsManager().loadPlayerGlobalKills(playerJoined);
             }
-        }.runTaskAsynchronously(CBCPlugin.getPlugin());
+        }.runTaskAsynchronously(this);
     }
 
-    public static GameManager getGameManager() {
-        return gameManager;
-    }
-
-    public ArmorTrimService getTrimService () {
-        return trimService;
-    }
-
-    public WeaponPresetService getWeaponPresetService () {
-        return weaponPresetService;
-    }
 }

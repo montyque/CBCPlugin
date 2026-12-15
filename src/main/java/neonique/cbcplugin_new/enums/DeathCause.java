@@ -1,5 +1,0 @@
-package neonique.cbcplugin_new.enums;
-
-public enum DeathCause {
-    CREEPER, FLAMEZONE, XBOW, MELEE, VOID, LAVA, DROWN, DISCONNECT, LEAVE_PRACTICE, COMMAND, DEATH_BORDER, NATURAL, XBOW_PIGLIN
-}

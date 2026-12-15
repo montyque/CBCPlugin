@@ -1,9 +1,9 @@
 package neonique.cbcplugin_new.gamemodes.assassin;
 
 import neonique.cbcplugin_new.CBCPlugin;
-import neonique.cbcplugin_new.enums.PlayerHeadType;
+import neonique.cbcplugin_new.resourcepack.PlayerHeadType;
 import neonique.cbcplugin_new.gamemodes._base.GameSidebarManager;
-import neonique.cbcplugin_new.misc.ClientSidebar;
+import neonique.cbcplugin_new.scoreboard.ClientSidebar;
 import neonique.cbcplugin_new.resourcepack.ResourcePackManager;
 import neonique.cbcplugin_new.util.TextUtil;
 import net.kyori.adventure.text.Component;
@@ -78,12 +78,12 @@ public class AssassinSidebarManager extends GameSidebarManager {
             nameColor = NamedTextColor.YELLOW;
         }
         playerComponent = playerComponent.append(
-                Component.text(player.getName()).color(nameColor)
+                Component.text(player.name()).color(nameColor)
         );
 
         // Add space to make names even
         int playerNameMaxLength = 100;
-        int playerNameLength = TextUtil.getPixelLengthOfText(player.getName());
+        int playerNameLength = TextUtil.getPixelLengthOfText(player.name());
         playerComponent = playerComponent.append(getComponentSpaceOfLength(playerNameMaxLength - playerNameLength));
 
 
@@ -121,7 +121,7 @@ public class AssassinSidebarManager extends GameSidebarManager {
         ArrayList<Component> clientStringList = new ArrayList<>(displayToEveryone);
 
         // Show client's stats if they are in the game
-        if (game.getPlayer(client) != null) {
+        if (game.hasPlayer(client)) {
 
             AssassinPlayer assassinPlayer = game.getPlayer(client);
 

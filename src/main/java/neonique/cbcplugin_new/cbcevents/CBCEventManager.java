@@ -1,16 +1,16 @@
 package neonique.cbcplugin_new.cbcevents;
 
 import neonique.cbcplugin_new.CBCPlugin;
-import neonique.cbcplugin_new.gamemodes.CBCGamemode;
-import neonique.cbcplugin_new.enums.PlayerHeadType;
-import neonique.cbcplugin_new.enums.ResourcePackFont;
-import neonique.cbcplugin_new.gamemodes._base.CBCTeam;
-import neonique.cbcplugin_new.gamemodes._base.Game;
+import neonique.cbcplugin_new.core.CBCGamemode;
+import neonique.cbcplugin_new.resourcepack.PlayerHeadType;
+import neonique.cbcplugin_new.resourcepack.ResourcePackFont;
+import neonique.cbcplugin_new.core.CBCTeam;
+import neonique.cbcplugin_new.core.Game;
 import neonique.cbcplugin_new.gamemodes._base.PostGameStats;
-import neonique.cbcplugin_new.gamemodes._base.TeamGame;
+import neonique.cbcplugin_new.core.TeamGame;
 import neonique.cbcplugin_new.lobby.Lobby;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.playerclasses.CBCPlayer;
+import neonique.cbcplugin_new.core.CBCPlayer;
 import neonique.cbcplugin_new.resourcepack.ResourcePackManager;
 import neonique.cbcplugin_new.tasks.FireworkTask;
 import neonique.cbcplugin_new.util.TextUtil;
@@ -319,7 +319,7 @@ public class CBCEventManager {
         if (winner == null) return;
 
         // Find winning team
-        CBCEventTeam winningTeam = getTeam(winner.getTeamId());
+        CBCEventTeam winningTeam = getTeam(winner.id());
         if (winningTeam == null) return;
 
         // Set game winner and store game
@@ -504,7 +504,7 @@ public class CBCEventManager {
                 int gamePoints = lastGameScores.get(player);
                 int eventPoints = eventScores.get(player);
 
-                String gamePointsIcon = thisGamemode.getUnicodeIcon(player.getTeamColor());
+                String gamePointsIcon = thisGamemode.getIcon(player.getTeamColor());
 
                 gameEndMessage = gameEndMessage.append(Component.newline()
                         .append(
@@ -535,7 +535,7 @@ public class CBCEventManager {
             int gamePoints = lastGameScores.get(player);
             int eventPoints = eventScores.get(player);
 
-            String gamePointsIcon = thisGamemode.getUnicodeIcon(player.getTeamColor());
+            String gamePointsIcon = thisGamemode.getIcon(player.getTeamColor());
 
             if (!player.isOnline()) return;
 
@@ -570,7 +570,7 @@ public class CBCEventManager {
 
         ResourcePackManager resourcePackManager = CBCPlugin.getResourcePackManager();
 
-        Component crossbowCharacterComponent = Component.text(CBCGamemode.SHOWDOWN.getUnicodeIcon(eventWinner.getTeamColor())).color(NamedTextColor.WHITE)
+        Component crossbowCharacterComponent = Component.text(CBCGamemode.SHOWDOWN.getIcon(eventWinner.getTeamColor())).color(NamedTextColor.WHITE)
                 .decoration(TextDecoration.BOLD, TextDecoration.State.FALSE);
 
         Component titleComponent = crossbowCharacterComponent.append(Component.text(" "));
@@ -647,7 +647,7 @@ public class CBCEventManager {
         // Calculate MVP
         CBCEventPlayer MVP = getEventPlayersSortedByScore().get(0);
         Component playerHeadComponent = resourcePackManager.getPlayerHeadComponent(PlayerHeadType.NORMAL, MVP.getOfflinePlayer());
-        Component crossbowCharacterComponent = Component.text(CBCGamemode.SHOWDOWN.getUnicodeIcon(MVP.getTeamColor())).color(NamedTextColor.WHITE);
+        Component crossbowCharacterComponent = Component.text(CBCGamemode.SHOWDOWN.getIcon(MVP.getTeamColor())).color(NamedTextColor.WHITE);
         int finalScore = MVP.getEventScore();
 
         // Create initial title component
@@ -775,7 +775,7 @@ public class CBCEventManager {
 
                 // Get icon for gamemode
                 CBCGamemode gamemode = getGamemode(gameNum);
-                String gamemodeIcon = gamemode.getUnicodeIcon(teamColor);
+                String gamemodeIcon = gamemode.getIcon(teamColor);
 
                 playerComponent = playerComponent.append(Component.text(" " + gamemodeIcon + " ").color(NamedTextColor.WHITE));
 
@@ -881,9 +881,9 @@ public class CBCEventManager {
     }
 
     // Calculate scores
-    public void calculateScores (Game<?, ?> g) {
+    public void calculateScores (Game<?> g) {
 
-        List<? extends CBCPlayer> cbcPlayers = g.getBasePlayers();
+        List<? extends CBCPlayer> cbcPlayers = g.players();
 
         if (cbcPlayers.isEmpty()) return;
 
@@ -893,10 +893,6 @@ public class CBCEventManager {
         // Get maximum game score
         int maxGameScore = cbcPlayers.get(0).getGamePoints();
         int minGameScore = 0;
-
-        if (g.getGamemode() == CBCGamemode.CBCTAG || g.getGamemode() == CBCGamemode.RENDEZVOUS) {
-            minGameScore = cbcPlayers.get(cbcPlayers.size() - 1).getGamePoints() / 2;
-        }
 
         // Calculate multiplier
         double multiplier = maxPointsPerGame / ((double) maxGameScore - (double) minGameScore);

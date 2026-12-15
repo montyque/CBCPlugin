@@ -1,17 +1,13 @@
 package neonique.cbcplugin_new.resourcepack;
 
 import neonique.cbcplugin_new.CBCPlugin;
-import neonique.cbcplugin_new.enums.DeathCause;
-import neonique.cbcplugin_new.enums.ResourcePackFont;
-import neonique.cbcplugin_new.enums.PlayerHeadType;
-import neonique.cbcplugin_new.enums.WeaponType;
-import neonique.cbcplugin_new.gamemodes._base.CBCTeam;
+import neonique.cbcplugin_new.combat.weapons.WeaponType;
+import neonique.cbcplugin_new.core.CBCTeam;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.Style;
 import net.kyori.adventure.text.format.TextColor;
-import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -23,9 +19,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.MalformedURLException;
-import java.net.URI;
 import java.net.URL;
-import java.nio.file.*;
 import java.util.*;
 import java.util.List;
 
@@ -465,11 +459,11 @@ public class ResourcePackManager {
         return null;
     }
 
-    public static Component getHotbarIcon (CBCTeam team, boolean showingReloadBars) {
+    public static Component getHotbarIcon (CBCTeam<?> team, boolean showingReloadBars) {
 
         String hotbarIconChar = "\uE219";
         if (team != null) {
-            NamedTextColor teamColor = team.getColor();
+            NamedTextColor teamColor = team.textColor();
             if (teamColor == NamedTextColor.RED) hotbarIconChar = "\uE210";
             else if (teamColor == NamedTextColor.BLUE) hotbarIconChar = "\uE211";
             else if (teamColor == NamedTextColor.GREEN) hotbarIconChar = "\uE212";
@@ -488,7 +482,7 @@ public class ResourcePackManager {
         }
     }
 
-    public static Component getDeathCauseIcon (DeathCause cause, boolean isKiller, NamedTextColor color) {
+    /*public static Component getDeathCauseIcon (DeathCause cause, boolean isKiller, TextColor color) {
 
         if (color == null) {
             color = NamedTextColor.WHITE;
@@ -516,7 +510,7 @@ public class ResourcePackManager {
                 return setFont(Component.text("\uE406"), ResourcePackFont.DEFAULT).color(color);
             }
         }
-    }
+    }*/
 
     public void setSingleCharHead (boolean b) {
         useSingleCharHead = b;

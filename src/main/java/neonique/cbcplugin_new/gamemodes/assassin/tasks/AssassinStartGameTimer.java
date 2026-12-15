@@ -1,0 +1,23 @@
+package neonique.cbcplugin_new.gamemodes.assassin.tasks;
+
+import neonique.cbcplugin_new.gamemodes.assassin.AssassinGame;
+import neonique.cbcplugin_new.managers.GameManager;
+import neonique.cbcplugin_new.core.tasks.BaseStartGameTimer;
+
+public class AssassinStartGameTimer extends BaseStartGameTimer {
+
+    private final AssassinGame game;
+
+    public AssassinStartGameTimer(GameManager gameManager, AssassinGame game, int countdownTimer) {
+
+        super(game, countdownTimer);
+        this.game = game;
+
+    }
+
+    @Override
+    public void startGame() {
+        game.startGame();
+    }
+
+}

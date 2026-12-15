@@ -1,20 +1,22 @@
 package neonique.cbcplugin_new.gamemodes.koth;
 
 import neonique.cbcplugin_new.CBCPlugin;
-import neonique.cbcplugin_new.gamemodes.CBCGamemode;
-import neonique.cbcplugin_new.gamemodes.GameContext;
+import neonique.cbcplugin_new.core.BaseTeamGameCommands;
+import neonique.cbcplugin_new.core.TeamGame;
+import neonique.cbcplugin_new.core.TeamLike;
+import neonique.cbcplugin_new.core.CBCGamemode;
+import neonique.cbcplugin_new.core.FFAGameContext;
 import neonique.cbcplugin_new.gamemodes._base.*;
 import neonique.cbcplugin_new.listeners.gamemodes.PlayerNoMove;
-import neonique.cbcplugin_new.lobby.LobbyTeam;
 import neonique.cbcplugin_new.managers.GameBossBarManager;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.managers.CombatManager;
-import neonique.cbcplugin_new.playerclasses.CBCPlayer;
+import neonique.cbcplugin_new.combat.CombatManager;
+import neonique.cbcplugin_new.core.CBCPlayer;
 import neonique.cbcplugin_new.tasks.gamemodetasks.IncrementGameTimeTask;
-import neonique.cbcplugin_new.tasks.gamemodetasks.koth.KOTHHillParticlesTask;
-import neonique.cbcplugin_new.tasks.gamemodetasks.koth.KOTHHillTask;
-import neonique.cbcplugin_new.tasks.gamemodetasks.koth.KOTHScoreTask;
-import neonique.cbcplugin_new.tasks.gamemodetasks.koth.KOTHStartTimer;
+import neonique.cbcplugin_new.gamemodes.koth.tasks.KOTHHillParticlesTask;
+import neonique.cbcplugin_new.gamemodes.koth.tasks.KOTHHillTask;
+import neonique.cbcplugin_new.gamemodes.koth.tasks.KOTHScoreTask;
+import neonique.cbcplugin_new.gamemodes.koth.tasks.KOTHStartTimer;
 import neonique.cbcplugin_new.util.StringUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -49,7 +51,7 @@ public class KOTHGame extends TeamGame<KOTHPlayer, KOTHMap, KOTHTeam> {
     private KOTHHill hill; // Hill objective
 
     private boolean randomSpawnsEnabled; // If players are to spawn randomly around the map
-    private Set<Location> randomSpawns; // Where players will spawn randomly
+    private List<Location> randomSpawns; // Where players will spawn randomly
 
     // Tasks and listeners
     private PlayerNoMove playerNoMoveListener; // Activated at start of game so players cannot move
@@ -72,15 +74,12 @@ public class KOTHGame extends TeamGame<KOTHPlayer, KOTHMap, KOTHTeam> {
     }
 
     @Override
-    public KOTHTeam createGamemodeTeam (LobbyTeam team, int teamNum) {
-        return new KOTHTeam(this, team.getTeamId(),
-                Integer.toString(teamNum), team.getTeamName(), team.getColor(),
-                team.getPrefix(), team.getItem(), team.getGlassHead()
-        );
+    public KOTHTeam createGamemodeTeam (TeamLike team, int teamNum) {
+        return new KOTHTeam(this, team, Integer.toString(teamNum));
     }
 
     @Override
-    public KOTHPlayer createGamemodePlayer (Player playerEntity) {
+    public KOTHPlayer createPlayer(Player playerEntity) {
         return new KOTHPlayer(this, getGameManager(), getCombatManager(), playerEntity);
     }
 
@@ -95,7 +94,7 @@ public class KOTHGame extends TeamGame<KOTHPlayer, KOTHMap, KOTHTeam> {
     }
 
     @Override
-    public void setupGame (GameContext ctx) {
+    public void setupGame (FFAGameContext ctx) {
 
         final GameManager gameManager = getGameManager();
         final CombatManager combatManager = getCombatManager();
@@ -110,8 +109,7 @@ public class KOTHGame extends TeamGame<KOTHPlayer, KOTHMap, KOTHTeam> {
         createHeaderTitle();
 
         // Enable weapons
-        combatManager.activateWeapons();
-        gameManager.resetPlayerList();
+        combatManager.activate(this);
 
         // Setup gamemode game variables
         this.pointsStart = ctx.getIntVars().getOrDefault("pointsStart", 40);
@@ -125,10 +123,10 @@ public class KOTHGame extends TeamGame<KOTHPlayer, KOTHMap, KOTHTeam> {
         }
 
         // Setup game commands - TO DO LATER
-        setGameCommands(new BaseTeamGameCommands(gameManager, combatManager, this));
+        setGameCommands(new BaseTeamGameCommands(this));
 
         // Create teams and players
-        HashMap<String, Set<Location>> teamSpawns = getMap().getTeamSpawns();
+        Map<String, List<Location>> teamSpawns = this.getMap().getTeamSpawns();
         createTeams(ctx.getTeams());
         teleportSpectators();
 
@@ -136,13 +134,13 @@ public class KOTHGame extends TeamGame<KOTHPlayer, KOTHMap, KOTHTeam> {
         for (KOTHTeam team : getTeams()) {
 
             team.setScore(pointsStart);
-            team.setTeamSpawns(teamSpawns.get(team.getTeamId()));
+            team.setTeamSpawns(teamSpawns.get(team.id()));
 
             List<Location> teamSpawnList = new ArrayList<>(team.getTeamSpawns());
             Collections.shuffle(teamSpawnList);
 
             int playerinc = 0; // Increments every time we teleport a player
-            for (KOTHPlayer player : team.getPlayers()) {
+            for (KOTHPlayer player : team.players()) {
                 // Reset player to get ready for game and teleport to spawn
                 player.resetPlayer();
                 // Teleports player to a spawn not already used
@@ -192,7 +190,7 @@ public class KOTHGame extends TeamGame<KOTHPlayer, KOTHMap, KOTHTeam> {
         super.gameWon(team);
 
         // Add bonus points for winning
-        for (KOTHPlayer player : team.getPlayers()) {
+        for (KOTHPlayer player : team.players()) {
             player.addGamePoints(40);
         }
 
@@ -202,9 +200,9 @@ public class KOTHGame extends TeamGame<KOTHPlayer, KOTHMap, KOTHTeam> {
     }
 
     @Override
-    public void resetGame() {
+    public void stop() {
 
-        super.resetGame();
+        super.stop();
 
         // Cancel tasks
         cancelTask(startGameTimer);
@@ -229,7 +227,7 @@ public class KOTHGame extends TeamGame<KOTHPlayer, KOTHMap, KOTHTeam> {
 
     public void startGame () {
 
-        getMap().fillBlocksAtEnd();
+        this.getMap().fillBlocksAtEnd();
 
         // Let players move again
         PlayerMoveEvent.getHandlerList().unregister(playerNoMoveListener);
@@ -237,7 +235,7 @@ public class KOTHGame extends TeamGame<KOTHPlayer, KOTHMap, KOTHTeam> {
 
         // Initialise all players
         for (KOTHTeam team : getTeams()) {
-            for (KOTHPlayer player : team.getPlayers()) {
+            for (KOTHPlayer player : team.players()) {
                 if (!player.isOnline()) continue;
                 player.playerRefresh();
             }
@@ -285,12 +283,12 @@ public class KOTHGame extends TeamGame<KOTHPlayer, KOTHMap, KOTHTeam> {
 
         // Play title and sound to all players on team
         Title title =  Title.title(
-                Component.text("Point captured!").color(team.getColor()).decorate(TextDecoration.BOLD),
+                Component.text("Point captured!").color(team.textColor()).decorate(TextDecoration.BOLD),
                 Component.space(),
                 Title.Times.times(Duration.ofMillis(0), Duration.ofMillis(1000), Duration.ofMillis(500))
         );
 
-        for (CBCPlayer player : team.getPlayers()) {
+        for (CBCPlayer player : team.players()) {
             if (!player.isOnline()) continue;
             Player playerEntity = player.getPlayer();
             playerEntity.playSound(playerEntity.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 300, 1);
@@ -306,7 +304,7 @@ public class KOTHGame extends TeamGame<KOTHPlayer, KOTHMap, KOTHTeam> {
         );
 
         // Play hill particles
-        hill.particlesOnCapture(team.getColor());
+        hill.particlesOnCapture(team.textColor());
 
         // Start scoring
         scoreTask = new KOTHScoreTask(this);
@@ -315,7 +313,7 @@ public class KOTHGame extends TeamGame<KOTHPlayer, KOTHMap, KOTHTeam> {
         // Update sidebar manager
         updateServerSidebar();
 
-        changeBlocks(team.getMaterialColorName(), team.getColor());
+        changeBlocks(team.getMaterialColorName(), team.textColor());
 
     }
 
@@ -366,10 +364,10 @@ public class KOTHGame extends TeamGame<KOTHPlayer, KOTHMap, KOTHTeam> {
     }
 
     public void changeBlocks (String colorMaterialString, NamedTextColor particleColor) {
-        for (String materialString : getMap().getBlocksOnCapture().keySet()) {
+        for (String materialString : this.getMap().getBlocksOnCapture().keySet()) {
             try {
                 Material blockMaterial = Material.valueOf((colorMaterialString + "_" + materialString).toUpperCase());
-                Set<Vector> blockVectorList = getMap().getBlocksOnCapture().get(materialString);
+                List<Vector> blockVectorList = this.getMap().getBlocksOnCapture().get(materialString);
                 for (Vector vector : blockVectorList) {
                     Block block = getWorld().getBlockAt(vector.getBlockX(), vector.getBlockY(), vector.getBlockZ());
                     block.setType(blockMaterial);
@@ -405,7 +403,7 @@ public class KOTHGame extends TeamGame<KOTHPlayer, KOTHMap, KOTHTeam> {
                 getGameManager().sendGlobalMessage(
                         Component.newline()
                                 .append(Component.text("GAME PLACEMENT > ").decorate(TextDecoration.BOLD).color(NamedTextColor.WHITE))
-                                .append(Component.text(pointControlTeam.getTeamName()).decorate(TextDecoration.BOLD).color(pointControlTeam.getColor()))
+                                .append(Component.text(pointControlTeam.name()).decorate(TextDecoration.BOLD).color(pointControlTeam.textColor()))
                                 .append(Component.text(" has placed " + StringUtil.getPlacementString(teamsWon) + "!").color(NamedTextColor.WHITE))
                                 .append(Component.newline())
                 );

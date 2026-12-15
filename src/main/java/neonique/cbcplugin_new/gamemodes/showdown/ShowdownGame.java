@@ -1,67 +1,39 @@
 package neonique.cbcplugin_new.gamemodes.showdown;
 
-import neonique.cbcplugin_new.CBCPlugin;
-import neonique.cbcplugin_new.gamemodes.CBCGamemode;
-import neonique.cbcplugin_new.gamemodes.GameContext;
-import neonique.cbcplugin_new.gamemodes._base.*;
-import neonique.cbcplugin_new.gameobjects.DeathBorder;
-import neonique.cbcplugin_new.lobby.LobbyTeam;
-import neonique.cbcplugin_new.managers.GameBossBarManager;
-import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.managers.CombatManager;
-import neonique.cbcplugin_new.playerclasses.CBCPlayer;
+import neonique.cbcplugin_new.combat.DeathInfo;
+import neonique.cbcplugin_new.combat.display.CombatDisplay;
+import neonique.cbcplugin_new.core.GameInitContext;
+import neonique.cbcplugin_new.core.TeamGame;
+import neonique.cbcplugin_new.core.TeamLike;
+import neonique.cbcplugin_new.core.CBCGamemode;
+import neonique.cbcplugin_new.core.TeamGameContext;
+import neonique.cbcplugin_new.gamemodes.showdown.tasks.*;
+import neonique.cbcplugin_new.hud.SidebarProvider;
+import neonique.cbcplugin_new.mapconfig.CBCMap;
+import neonique.cbcplugin_new.mapconfig.spawns.MapStartSpawn;
+import neonique.cbcplugin_new.mapmechanics.HealthPadMechanic;
+import neonique.cbcplugin_new.mapmechanics.VoidMechanic;
+import neonique.cbcplugin_new.mechanics.DeathBorder;
+import neonique.cbcplugin_new.core.CBCPlayer;
+import neonique.cbcplugin_new.resourcepack.ResourcePackFont;
 import neonique.cbcplugin_new.tasks.gamemodetasks.IncrementGameTimeTask;
-import neonique.cbcplugin_new.tasks.gamemodetasks.showdown.*;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.object.ObjectContents;
 import net.kyori.adventure.title.Title;
-import org.bukkit.*;
+import net.kyori.adventure.sound.Sound;
 import org.bukkit.entity.Player;
+import org.bukkit.scheduler.BukkitRunnable;
 
 import java.time.Duration;
 import java.util.*;
 
-public class ShowdownGame extends TeamGame<ShowdownPlayer, ShowdownMap, ShowdownTeam> {
+public class ShowdownGame extends TeamGame<ShowdownPlayer, ShowdownTeam> {
 
-    // Game related variables
-    private int roundsToWin = 4;
-
-    // Map related variables
-    private boolean randomSpawns;
-    private List<ShowdownSpawn> randomTeamSpawns;
-    private HashMap<String, ShowdownSpawn> nonRandomTeamSpawns;
-
-    // Sudden death variables
-    private boolean suddenDeathEnabled;
-    private boolean suddenDeathBorderEnabled;
-    private int suddenDeathMaxTimer;
-
-    // Set up round related variables
-    private boolean roundInPlay = false;
-    private boolean roundStartCountdown = false;
-    private int roundNumber = 0;
-    private final List<ShowdownTeam> roundWinOrder = new ArrayList<>();
-    private ShowdownTeam roundWinner = null;
-
-    // Sudden death related variables
-    private int suddenDeathTimer;
-    private boolean suddenDeath = false;
-    private DeathBorder suddenDeathBorder = null;
-
-    // Event listeners and tasks
-    private ShowdownPlayerCounts showdownPlayerCountsTask;
-    private ShowdownSDTimer sdTimerTask;
-
-    // Statistical variables
-    private int gameInRoundTime = 0;
-    private int suddenDeathRounds = 0;
-
-    // Other game variables
-    private boolean playersGlow = true;
-
-    public ShowdownGame (GameManager gameManager) {
-        super(gameManager);
+    public ShowdownGame(GameInitContext ctx) {
+        super(ctx);
     }
 
     @Override
@@ -70,233 +42,305 @@ public class ShowdownGame extends TeamGame<ShowdownPlayer, ShowdownMap, Showdown
     }
 
     @Override
-    public ShowdownTeam createGamemodeTeam (LobbyTeam team, int teamNum) {
-        return new ShowdownTeam(this, team.getTeamId(),
-                Integer.toString(teamNum), team.getTeamName(), team.getColor(),
-                team.getPrefix(), team.getItem(), team.getGlassHead()
-        );
+    public ShowdownTeam createGamemodeTeam (TeamLike team, int teamNum) {
+        return new ShowdownTeam(team, Integer.toString(teamNum));
     }
 
     @Override
-    public ShowdownPlayer createGamemodePlayer (Player playerEntity) {
-        return new ShowdownPlayer(this, getGameManager(), getCombatManager(), playerEntity);
+    public ShowdownPlayer createPlayer(Player playerEntity) {
+        return new ShowdownPlayer(playerEntity, combatSession());
+    }
+
+    public enum RoundState {PRE_ROUND, DURING_ROUND, AFTER_ROUND}
+
+    // Map related variables
+    private ShowdownMap map;
+    private ShowdownSettings settings;
+
+    // Game related variables
+    private final List<ShowdownTeam> roundWinOrder = new ArrayList<>();
+    private int roundNumber = 0;
+
+    // Set up round related variables
+    private Map<ShowdownTeam, List<MapStartSpawn>> roundSpawns = null;
+    private RoundState roundState;
+    private ShowdownTeam roundWinner = null;
+    private boolean suddenDeath = false;
+    private DeathBorder suddenDeathBorder = null;
+
+    // Event listeners and tasks
+    private ShowdownSDTimer suddenDeathTimer;
+
+    // Statistical variables
+    private int gameInRoundTime = 0;
+    private int suddenDeathRounds = 0;
+
+    // UI providers
+    private final ShowdownSidebarProvider sidebarProvider = new ShowdownSidebarProvider(this);
+
+    @Override
+    public SidebarProvider sidebarProvider() {
+        return sidebarProvider;
     }
 
     @Override
-    public GameSidebarManager createSidebarManager () {
-        return new ShowdownSidebarManager(getGameManager(), getCombatManager(), this);
+    public CBCMap getMap () {
+        return map.map();
     }
 
     @Override
-    public GameBossBarManager createBossbarManager () {
-        return new ShowdownBossbarManager(this);
-    }
-
-    @Override
-    public void setupMap (ShowdownMap map) {
-
-        super.setupMap(map);
-
-        // Get spawns
-        randomSpawns = map.isRandomTeamSpawns();
-        if (randomSpawns) {
-            randomTeamSpawns = map.getTeamSpawns();
-            randomTeamSpawns = sortSpawns();
-        } else {
-            nonRandomTeamSpawns = map.getTeamSpawnsWithKeys();
-        }
-
-        // Setup sudden death
-        if (map.isSuddenDeathEnabled()) {
-            suddenDeathBorderEnabled = map.isSuddenDeathBorderEnabled();
-            suddenDeathMaxTimer = map.getSuddenDeathTimer();
-        }
-    }
-
-    @Override
-    public void setupGame (GameContext ctx) {
-
-        final GameManager gameManager = getGameManager();
-        final CombatManager combatManager = getCombatManager();
-
-        // Setup map
-        setupMap((ShowdownMap) ctx.getMap());
-
-        // Setup default game variables
-        setupDefaultGameVars(ctx.getBoolVars(), ctx.getIntVars(), ctx.getStringVars());
-
-        // Set gamemode information
-        createHeaderTitle();
-
-        // Enable weapons
-        combatManager.activateWeapons();
-        gameManager.resetPlayerList();
-
-        // Setup game listeners and tasks
-        CBCPlugin plugin = CBCPlugin.getPlugin();
-
-        showdownPlayerCountsTask = new ShowdownPlayerCounts(gameManager, this);
-        showdownPlayerCountsTask.runTaskTimer(plugin, 0, 4);
-
-        // Setup gamemode game variables
-        this.roundsToWin = ctx.getIntVars().getOrDefault("pointsToWin", 4);
-        this.suddenDeathEnabled = ctx.getBoolVars().getOrDefault("suddenDeathEnabled", true);
-        this.playersGlow = ctx.getBoolVars().getOrDefault("playersGlow", true);
-
-        setGameCommands(new ShowdownGameCommands(gameManager, combatManager, this));
+    public void setupGame (TeamGameContext ctx) {
 
         // Create teams and players
-        createTeams(ctx.getTeams());
-        teleportSpectators();
+        List<? extends TeamLike> teamTemplates = ctx.teams();
+        createTeams(teamTemplates);
 
-        // Create bossbar and sidebar displays
-        createUIManagers();
+        // Set up settings and map
+        settings = (ShowdownSettings) ctx.gameSettings();
+        setupMap(ctx);
 
-        // Start round 1
-        setupRound();
+        setupCombat(); // Activate combat session
+        sendPlayerListHeader(getHeaderTitle()); // Update the header title
 
+        // Start first round
+        new BukkitRunnable() {
+            @Override
+            public void run () {
+                setupRound();
+            }
+        }.runTaskLater(plugin(), 0);
+
+    }
+
+    private void setupCombat () {
+        combatSession().setCombatDisplay(new CombatDisplay(this));
+        combatSession().setupMap(getMap());
+        combatSession().setDeathListener(this::onPlayerDeath);
+        combatSession().setJoinAfterDeathListener(this::joinAfterDeath);
+        combatSession().setRespawnListener(this::onPlayerRespawn);
+    }
+
+    private void setupMap (TeamGameContext ctx) {
+        map = new ShowdownMap(world(), (ShowdownMapData) ctx.mapData());
     }
 
     public void setupRound () {
 
-        roundInPlay = false;
+        roundState = RoundState.PRE_ROUND;
         roundWinner = null;
-        roundStartCountdown = true;
         roundNumber++;
-
-        // Update footer
-        createFooter();
-
-        // Setup spawns
-        if (randomSpawns) {
-            for (ShowdownSpawn spawn : randomTeamSpawns) {
-                spawn.setupSpawn();
-            }
-        } else {
-            for (ShowdownSpawn spawn : nonRandomTeamSpawns.values()) {
-                spawn.setupSpawn();
-            }
-        }
-
-        getMap().fillBlocksAtStart();
-
-        // Teleport players to spawns
-        if (randomSpawns) {
-            List<ShowdownTeam> shuffledTeams = new ArrayList<>(getTeams());
-            Collections.shuffle(shuffledTeams);
-            int spawnNum = 0;
-            for (ShowdownTeam team : shuffledTeams) {
-                ShowdownSpawn spawnToTeleport = randomTeamSpawns.get(spawnNum);
-                team.setRoundSpawn(spawnToTeleport);
-                team.teleportPlayers(spawnToTeleport);
-                spawnNum++;
-            }
-        } else {
-            for (ShowdownTeam team : getTeams()) {
-                ShowdownSpawn spawn = nonRandomTeamSpawns.get(team.getTeamId());
-                team.setRoundSpawn(spawn);
-                team.teleportPlayers(spawn);
-            }
-        }
 
         // Reset sudden death variables
         suddenDeath = false;
         suddenDeathBorder = null;
-        suddenDeathTimer = suddenDeathMaxTimer;
 
-        getCombatManager().setAllPlayersImmune(false);
-        getCombatManager().enableAllHealPads();
+        // Setup map for start of round
+        combatSession().mapMechanicsManager().getMechanicsOfType(HealthPadMechanic.class).forEach(
+                HealthPadMechanic::enableAll
+        );
+
+        // TODO: fill blocks at start
+        // this.getMap().fillBlocksAtStart();
+
+        // Setup spawns
+        roundSpawns = map.roundSpawns(getTeams());
+        for (List<MapStartSpawn> spawns : roundSpawns.values()) {
+            spawns.forEach(MapStartSpawn::onSetup);
+        }
+
+        // Teleport players to spawns
+        for (ShowdownTeam team : getTeams()) {
+            team.teleportPlayers(roundSpawns.get(team), getMap().getMapCentre());
+        }
 
         // Reset team variables
         for (ShowdownTeam team : getTeams()) {
             team.setupRound();
         }
 
-        // Start countdown for next round
-        if (roundNumber == 1) {
-            new ShowdownStartRoundTimer(getGameManager(), this, 11, true).runTaskTimer(CBCPlugin.getPlugin(), 0, 20);
-        } else {
-            new ShowdownStartRoundTimer(getGameManager(), this, 6, false).runTaskTimer(CBCPlugin.getPlugin(), 0, 20);
-        }
+        playSound(Sound.sound(org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, Sound.Source.MASTER,200, 1));
 
-        // Update UI elements
-        updateBossbarManager();
-        updateServerSidebar();
+        // Start countdown for start of next round
+        startRoundTimer();
 
+        sidebarProvider.updateTeamRows();
+        updateSidebarForAll();
+
+    }
+
+    public void startRoundTimer () {
+        new ShowdownStartRoundTimer(
+                this,
+                this::players,
+                this::spectators,
+                getMap().name(),
+                () -> !isGameOver() && roundState == RoundState.PRE_ROUND,
+                this::startRound,
+                roundNumber
+        ).start(plugin());
     }
 
     public void startRound () {
 
-        getMap().fillBlocksAtEnd();
+        roundState = RoundState.DURING_ROUND;
 
-        roundInPlay = true;
-        getCombatManager().setVoidKill(true);
+        // Activate void
+        combatSession().mapMechanicsManager().getMechanicsOfType(VoidMechanic.class).forEach(
+                v -> v.setKillOnVoid(true)
+        );
 
-        for (ShowdownPlayer player : getPlayers()) {
+        // Reset spawns
+        for (List<MapStartSpawn> spawns : roundSpawns.values()) {
+            spawns.forEach(MapStartSpawn::reset);
+        }
+
+        for (ShowdownPlayer player : players()) {
             player.playerStartRound();
         }
 
-        // Release players
-        if (randomSpawns) {
-            for (ShowdownSpawn spawn : randomTeamSpawns) {
-                spawn.roundStart();
-            }
-        } else {
-            for (ShowdownSpawn spawn : nonRandomTeamSpawns.values()) {
-                spawn.roundStart();
-            }
-        }
+        startTimeAliveTracker();
 
-        roundStartCountdown = false;
-
-        // Start counting player alive time
-        new ShowdownTimeAliveTask(getGameManager(), this).runTaskTimer(CBCPlugin.getPlugin(), 20, 20);
-
-        // Start sudden death mechanisms
-        if (suddenDeathEnabled) {
-            sdTimerTask = new ShowdownSDTimer(getGameManager(), this);
-            sdTimerTask.runTaskTimer(CBCPlugin.getPlugin(), 20, 20);
+        if (map.suddenDeathEnabled()) {
+            startSuddenDeathTimer();
         }
 
         if (roundNumber == 1) {
-            new IncrementGameTimeTask(this).runTaskTimer(CBCPlugin.getPlugin(), 20, 20);
+            new IncrementGameTimeTask(this).runTaskTimer(plugin(), 20, 20);
         }
 
-        // Update UI elements
-        updateServerSidebar();
+        updatePlayerCounts();
+
+        sidebarProvider.updateTeamRows();
+        updateSidebarForAll();
+
     }
 
-    public void checkPlayerCounts () {
+    private void startTimeAliveTracker () {
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (isGameOver()) cancel();
+                if (roundState != RoundState.DURING_ROUND) cancel();
+                for (ShowdownPlayer player : players()) {
+                    if (player.isAlive()) {
+                        player.incrementPlayerSecondsAlive();
+                        updateSidebarForPlayer(player.getPlayer());
+                    }
+                }
+            }
+        }.runTaskTimer(plugin(), 20, 20);
+    }
 
-        if (isGameOver()) {
-            return;
+    private void startSuddenDeathTimer () {
+        suddenDeathTimer = new ShowdownSDTimer(
+                this,
+                map.suddenDeathTimer(),
+                i -> {},
+                () -> (!isGameOver() && roundState == RoundState.DURING_ROUND),
+                this::startSuddenDeath
+        );
+        suddenDeathTimer.runTaskTimer(plugin(), 20, 20);
+    }
+
+    public void onPlayerDeath (DeathInfo deathInfo) {
+
+        CBCPlayer victim = deathInfo.victim();
+        victim.showTitle(getDeathTitle(deathInfo.victim(), deathInfo.killer()));
+
+        // Check if round has ended
+        if (roundState == RoundState.DURING_ROUND) {
+            updatePlayerCounts();
         }
 
-        // Check if round is in play
-        if (!roundInPlay) {
-            return;
+        sidebarProvider.updateTeamRows();
+        updateSidebarForAll();
+
+    }
+
+    public void onPlayerRespawn (CBCPlayer player) {
+        ShowdownTeam playerTeam = getPlayerTeam(getTypedPlayer(player));
+        player.teleportPlayerToSpawn(roundSpawns.get(playerTeam).getFirst().location(), getMap().getMapCentre());
+        sidebarProvider.updateTeamRows();
+        updateSidebarForAll();
+    }
+
+    public void joinAfterDeath (CBCPlayer victim) {
+        victim.entityDeath();
+        victim.showTitle(getDeathTitle(victim, null));
+    }
+
+    private Title getDeathTitle (CBCPlayer victim, CBCPlayer killer) {
+
+        Component subtitle;
+        if (killer == null) {
+            subtitle = Component.text()
+                    .content("You've been eliminated!")
+                    .color(NamedTextColor.YELLOW)
+                    .build();
+        } else {
+            subtitle = Component.text()
+                    .append(Component.text()
+                            .content("Eliminated by ")
+                            .color(NamedTextColor.YELLOW))
+                    .append(Component.object(ObjectContents.playerHead(killer.getUUID()))
+                            .fallback(Component.text("")))
+                    .append(Component.space())
+                    .append(killer.nameComponent())
+                    .build();
         }
+
+        return Title.title(
+            Component.text()
+                    .content("YOU DIED!")
+                    .color(NamedTextColor.RED)
+                    .build(),
+            subtitle,
+            Title.Times.times(
+                    Duration.ofMillis(0),
+                    Duration.ofMillis(1500),
+                    Duration.ofMillis(500)
+            )
+        );
+
+    }
+
+    public void updatePlayerCounts() {
 
         List<ShowdownTeam> teamsAlive = new ArrayList<>();
         for (ShowdownTeam team : getTeams()) {
             if (!team.isTeamAlive()) continue; // Make sure team is alive
-
             int teamPlayerCount = team.updatePlayersLeftAlive(true);
             if (teamPlayerCount > 0) {
                 teamsAlive.add(team);
             } else {
-                // Eliminate team if they are no longer alive
                 if (team.isTeamAlive()) {
-                    team.eliminateTeam();
+                    eliminateTeam(team);
                 }
             }
         }
 
-        // Check if only one team is alive
         if (teamsAlive.size() == 1) {
-            // Team has won round
-            teamWonRound(teamsAlive.get(0));
+            teamWonRound(teamsAlive.getFirst());
         }
+
+    }
+
+    public void eliminateTeam (ShowdownTeam team) {
+        team.eliminateTeam();
+        sendMessage(
+                Component.text("TEAM ELIMINATED > ").decorate(TextDecoration.BOLD).color(NamedTextColor.WHITE)
+                        .append(team.nameComponent().decorate(TextDecoration.BOLD))
+                        .append(Component.text(" has been eliminated!").decoration(TextDecoration.BOLD, TextDecoration.State.FALSE).color(NamedTextColor.WHITE))
+        );
+    }
+
+    public void reviveTeam (ShowdownTeam team) {
+        team.reviveTeam();
+        sendMessage(
+                Component.text("TEAM ELIMINATED > ").decorate(TextDecoration.BOLD).color(NamedTextColor.WHITE)
+                        .append(team.nameComponent().decorate(TextDecoration.BOLD))
+                        .append(Component.text(" has been revived!").decoration(TextDecoration.BOLD, TextDecoration.State.FALSE).color(NamedTextColor.WHITE))
+        );
     }
 
     public void teamWonRound (ShowdownTeam team) {
@@ -309,51 +353,81 @@ public class ShowdownGame extends TeamGame<ShowdownPlayer, ShowdownMap, Showdown
         roundWinOrder.add(team);
 
         // Update footer
-        createFooter();
+        updateFooter();
 
         // Check if team has reached the required amount of points
-        if (team.getRoundsWon() >= roundsToWin) {
+        if (team.getRoundsWon() >= settings.roundsToWin()) {
             gameWon(team);
+            roundOver(false);
         } else {
-            // Display title of round win
-            Component titleToDisplay = Component.text(team.getTeamName().toUpperCase() + " WINS ROUND " + roundNumber + "!")
-                            .decorate(TextDecoration.BOLD).color(team.getColor());
-
-            getGameManager().sendGlobalTitle(Title.title(titleToDisplay, Component.space(),
-                    Title.Times.times(Duration.ofMillis(0), Duration.ofMillis(3000), Duration.ofMillis(500))));
-
-            // Send message of round win
-            getGameManager().sendGlobalMessage(
-                    Component.newline()
-                            .append(Component.text("ROUND WIN > ").decorate(TextDecoration.BOLD).color(NamedTextColor.WHITE))
-                            .append(Component.text(team.getTeamName()).decorate(TextDecoration.BOLD).color(team.getColor()))
-                            .append(Component.text(" has won the round!").color(NamedTextColor.WHITE))
-                            .append(Component.newline())
-            );
-
-            // Play sound to all players
-            getGameManager().playGlobalSound(Sound.ENTITY_PLAYER_LEVELUP, 200, 0);
-
-            // End round and start the next round
+            showRoundWinTitle(team);
+            sendRoundWinMessage(team);
+            playSound(Sound.sound(org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, Sound.Source.MASTER,200, 0));
             roundOver(true);
         }
 
-        // Update bossbar
-        updateBossbarManager();
+    }
+
+    private void showRoundWinTitle (ShowdownTeam team) {
+
+        showTitle(Title.title(
+            Component.text(team.name().toUpperCase() + " WINS ROUND " + roundNumber + "!")
+                    .decorate(TextDecoration.BOLD)
+                    .color(team.textColor()),
+            Component.space(),
+            Title.Times.times(Duration.ofMillis(0), Duration.ofMillis(3000), Duration.ofMillis(500))
+        ));
+
+    }
+
+    private void sendRoundWinMessage (ShowdownTeam team) {
+        sendMessage(
+                Component.newline()
+                        .append(Component.text("ROUND WIN > ").decorate(TextDecoration.BOLD).color(NamedTextColor.WHITE))
+                        .append(Component.text(team.name()).decorate(TextDecoration.BOLD).color(team.textColor()))
+                        .append(Component.text(" has won the round!").color(NamedTextColor.WHITE))
+                        .append(Component.newline())
+        );
     }
 
     public void roundOver (boolean startNextRound) {
 
-        roundInPlay = false;
+        roundState = RoundState.AFTER_ROUND;
 
         // Set all alive players to immune
-        for (ShowdownPlayer player : getPlayers()) {
+        for (ShowdownPlayer player : players()) {
             if (player.isAlive()) {
-                player.setImmune(true);
+                player.setPermanentlyImmune(true);
             }
         }
 
-        // Deactivate border
+        // Make the void do nothing
+        combatSession().mapMechanicsManager().getMechanicsOfType(VoidMechanic.class).forEach(
+                v -> v.setKillOnVoid(false)
+        );
+
+        cleanupRound();
+
+        // Start timer for next round
+        if (startNextRound) {
+            startNextRoundTimer();
+        }
+
+    }
+
+    private void startNextRoundTimer () {
+        new ShowdownNextRoundTimer(
+                this,
+                10,
+                () -> (!isGameOver()) && roundState == RoundState.AFTER_ROUND,
+                this::setupRound
+        ).runTaskTimer(plugin(), 20, 20);
+    }
+
+    private void cleanupRound () {
+
+        cancelTask(suddenDeathTimer);
+
         if (suddenDeathBorder != null) {
             if (suddenDeathBorder.isActive()) {
                 suddenDeathBorder.deactivateBorder();
@@ -361,23 +435,6 @@ public class ShowdownGame extends TeamGame<ShowdownPlayer, ShowdownMap, Showdown
             suddenDeathBorder = null;
         }
 
-        // Cancel sudden death tasks if they are active
-        cancelTask(sdTimerTask);
-
-        // Make the void do nothing
-        getCombatManager().setAllPlayersImmune(true);
-        getCombatManager().setVoidKill(false);
-
-        // Turn off heal pads
-        getCombatManager().disableAllHealPads();
-
-        // Start timer for next round
-        if (startNextRound) {
-            new ShowdownNextRoundTimer(getGameManager(), this, 10).runTaskTimer(CBCPlugin.getPlugin(), 20, 20);
-        }
-
-        // Update sidebar manager
-        updateServerSidebar();
     }
 
     @Override
@@ -386,7 +443,7 @@ public class ShowdownGame extends TeamGame<ShowdownPlayer, ShowdownMap, Showdown
         super.gameWon(team);
 
         // Add bonus points for winning
-        for (CBCPlayer player : team.getPlayers()) {
+        for (CBCPlayer player : team.players()) {
             player.addGamePoints(40);
         }
 
@@ -395,76 +452,13 @@ public class ShowdownGame extends TeamGame<ShowdownPlayer, ShowdownMap, Showdown
 
     }
 
-    public PostGameStats getPostGameStats() {
-        return new ShowdownPostGameStats(this);
-    }
-
     @Override
-    public void resetGame() {
-
-        super.resetGame();
-
-        if (suddenDeathBorder != null) {
-            if (suddenDeathBorder.isActive()) {
-                suddenDeathBorder.deactivateBorder();
-            }
-            suddenDeathBorder = null;
-        }
-
-        cancelTask(sdTimerTask);
-        cancelTask(showdownPlayerCountsTask);
-
+    public void gameCleanup () {
+        cleanupRound();
     }
 
     public int getRoundNumber() {
         return roundNumber;
-    }
-
-    public boolean isRoundNotInPlay() {
-        return !roundInPlay;
-    }
-
-    public int getRoundsToWin() {
-        return roundsToWin;
-    }
-
-    // Sudden death functions
-    public void decrementSDTimer(ShowdownSDTimer sdTimerTask) {
-
-        if (suddenDeath) {
-            sdTimerTask.cancel();
-            return;
-        }
-
-        if (!roundInPlay) {
-            sdTimerTask.cancel();
-            return;
-        }
-
-        // Decrement timer
-        suddenDeathTimer--;
-
-        // Check if timer is 30 or 20 or equal or below 5
-        if (suddenDeathTimer != 0) {
-            if (suddenDeathTimer == 30 || suddenDeathTimer == 10 || suddenDeathTimer <= 3) {
-                NamedTextColor timeColor = NamedTextColor.RED;
-                if (suddenDeathTimer == 30) timeColor = NamedTextColor.YELLOW;
-                else if (suddenDeathTimer == 10) timeColor = NamedTextColor.GOLD;
-                getGameManager().sendGlobalMessage(
-                        Component.text("Sudden Death").decorate(TextDecoration.BOLD).color(NamedTextColor.RED)
-                                .append(Component.text(" begins in ").decoration(TextDecoration.BOLD, TextDecoration.State.FALSE).color(NamedTextColor.WHITE))
-                                .append(Component.text(suddenDeathTimer + " seconds!").decorate(TextDecoration.BOLD).color(timeColor))
-                );
-                getGameManager().playGlobalSound(Sound.UI_BUTTON_CLICK, 200, 1);
-            }
-        }
-        // If timer is zero then start sudden death
-        else {
-            startSuddenDeath();
-            sdTimerTask.cancel();
-        }
-
-        updateBossbarManager();
     }
 
     public void startSuddenDeath () {
@@ -472,29 +466,35 @@ public class ShowdownGame extends TeamGame<ShowdownPlayer, ShowdownMap, Showdown
         suddenDeath = true;
         suddenDeathRounds++;
 
-        // Display title to everyone
-        Title title = Title.title(
-                Component.space(), Component.text("Sudden Death has started!").color(NamedTextColor.RED),
+        // Title and sound
+        showTitle(Title.title(
+                Component.space(),
+                Component.text("Sudden Death has started!").color(NamedTextColor.RED),
                 Title.Times.times(Duration.ofMillis(0), Duration.ofMillis(1500), Duration.ofMillis(500))
+        ));
+        playSound(Sound.sound(org.bukkit.Sound.ENTITY_WITHER_DEATH, Sound.Source.MASTER, 200, 1));
+
+        // Disable heal pads
+        combatSession().mapMechanicsManager().getMechanicsOfType(HealthPadMechanic.class).forEach(
+                HealthPadMechanic::disableAll
         );
 
-        getGameManager().sendGlobalTitle(title);
-        getGameManager().playGlobalSound(Sound.ENTITY_WITHER_DEATH, 200, 1);
-        getCombatManager().disableAllHealPads();
-
         // Heal all players
-        for (CBCPlayer player : getGameManager().getAlivePlayers()) {
-            if (!player.isOnline()) continue;
-            player.healToFull();
+        for (CBCPlayer player : players()) {
+            if (player.isAlive()) player.healToFull();
         }
 
         // If sudden death border is enabled activate the border
-        if (suddenDeathBorderEnabled) {
-
-            suddenDeathBorder = getMap().getSuddenDeathBorder();
+        if (map.deathBorderOptions() != null) {
+            suddenDeathBorder = new DeathBorder(
+                    plugin(),
+                    this,
+                    getMap().getMapCentre(),
+                    map.deathBorderOptions()
+            );
             suddenDeathBorder.activateBorder();
-
         }
+
     }
 
     public boolean isSuddenDeath() {
@@ -502,7 +502,7 @@ public class ShowdownGame extends TeamGame<ShowdownPlayer, ShowdownMap, Showdown
     }
 
     public int getSuddenDeathTimer() {
-        return suddenDeathTimer;
+        return suddenDeathTimer != null ? suddenDeathTimer.getSecs() : 0;
     }
 
     public int getGameInRoundTime() {
@@ -516,104 +516,62 @@ public class ShowdownGame extends TeamGame<ShowdownPlayer, ShowdownMap, Showdown
     @Override
     public void incrementGameTime() {
         super.incrementGameTime();
-        if (roundInPlay) {
+        if (roundState == RoundState.DURING_ROUND) {
             gameInRoundTime++;
         }
     }
 
     @Override
-    public void playerJoinServer(Player client) {
+    public void playerJoinServer(ShowdownPlayer player) {
 
-        super.playerJoinServer(client);
-
-        ShowdownPlayer player = getPlayer(client);
-        if (player != null) {
-
-            ShowdownTeam team = getPlayerTeam(player);
-            if (team == null) return;
-
-            // If player joins before round starts, put them into game
-            if (!roundInPlay && roundStartCountdown) {
-                player.playerSetupRound();
-                player.teleportPlayerToSpawn(team.getRoundSpawn(), getMap().getMapCentre());
-            }
-
+        ShowdownTeam team = getPlayerTeam(getTypedPlayer(player));
+        if (team == null) return;
+        if (roundState == RoundState.PRE_ROUND) {
+            player.playerSetupRound();
+            player.teleportPlayerToSpawn(roundSpawns.get(team).getFirst().location(), this.getMap().getMapCentre());
         }
 
     }
 
-    public void createFooter () {
+    public void updateFooter () {
+        sendPlayerListFooter(createFooter());
+    }
 
-        int maxRounds = (roundsToWin - 1) * getTeams().size() + 1;
+    public Component createFooter () {
 
-        Component footer = Component.newline().append(smallText("Round " + roundNumber + " ")
-                .color(NamedTextColor.AQUA).decorate(TextDecoration.BOLD));
+        int maxRounds = (settings.roundsToWin() - 1) * getTeams().size() + 1;
+
+        TextComponent.Builder footer = Component.text()
+                .append(Component.newline())
+                .append(Component.text()
+                        .content("Round " + roundNumber + " ")
+                        .color(NamedTextColor.AQUA)
+                        .decorate(TextDecoration.BOLD));
 
         for (int rd = 1; rd <= maxRounds; rd++) {
             if (roundWinOrder.size() >= rd) {
-                footer = footer.append(smallText("■").color(roundWinOrder.get(rd - 1).getColor()));
+                footer.append(Component.text().content("■").color(roundWinOrder.get(rd - 1).textColor()));
             } else {
                 if (rd == roundNumber) {
-                    footer = footer.append(smallText("□").color(NamedTextColor.WHITE));
+                    footer.append(Component.text().content("■").color(NamedTextColor.WHITE));
                 } else {
-                    footer = footer.append(smallText("□").color(NamedTextColor.GRAY));
+                    footer.append(Component.text().content("□").color(NamedTextColor.GRAY));
                 }
             }
         }
 
-        getGameManager().setPlayerListFooter(footer);
-    }
+        return footer
+                .font(ResourcePackFont.SMALL_5X5.getFontKey())
+                .build();
 
-    public boolean isRoundStartCountdown () {
-        return roundStartCountdown;
     }
 
     public ShowdownTeam getRoundWinner () {
         return roundWinner;
     }
 
-    public List<ShowdownSpawn> sortSpawns() {
-
-        List<ShowdownSpawn> roundSpawnList = new ArrayList<>(randomTeamSpawns);
-        List<ShowdownSpawn> spawnOrder = new ArrayList<>();
-
-        // Select the first spawn
-        Comparator<ShowdownSpawn> byDistanceFromCenter =
-                (ShowdownSpawn loc1, ShowdownSpawn loc2) -> Double.compare(loc1.distanceSquared(getMap().getMapCentre()), loc2.distanceSquared(getMap().getMapCentre()));
-        roundSpawnList.sort(byDistanceFromCenter);
-        Collections.reverse(roundSpawnList);
-
-        spawnOrder.add(roundSpawnList.get(0));
-        roundSpawnList.remove(0);
-
-        while (spawnOrder.size() < randomTeamSpawns.size()) {
-            double minDistanceFromSpawns = 0;
-            ShowdownSpawn spawnSelected = null;
-            for (ShowdownSpawn spawn : new ArrayList<>(roundSpawnList)) {
-                double spawnMinDistanceFromSpawns = 300000;
-                for (ShowdownSpawn spawnAlreadySelected : spawnOrder) {
-                    if (spawn.distanceSquared(spawnAlreadySelected) < spawnMinDistanceFromSpawns) {
-                        spawnMinDistanceFromSpawns = spawn.distanceSquared(spawnAlreadySelected);
-                    }
-                }
-                if (spawnMinDistanceFromSpawns > minDistanceFromSpawns) {
-                    minDistanceFromSpawns = spawnMinDistanceFromSpawns;
-                    spawnSelected = spawn;
-                }
-            }
-            spawnOrder.add(spawnSelected);
-            roundSpawnList.remove(spawnSelected);
-        }
-
-        return spawnOrder;
-    }
-
-    public boolean isPlayerGlowingEnabled () {
-        return playersGlow;
-    }
-
-    public int getPlayersAlive () {
-        return (int) getPlayers().stream().filter(ShowdownPlayer::isAlive).count();
+    public ShowdownSettings settings () {
+        return settings;
     }
 
 }

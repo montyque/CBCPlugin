@@ -1,9 +1,11 @@
 package neonique.cbcplugin_new.gamemodes.showdown;
 
+/*
+import neonique.cbcplugin_new.core.CBCTeam;
 import neonique.cbcplugin_new.gamemodes._base.*;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.managers.CombatManager;
-import neonique.cbcplugin_new.misc.ClientSidebar;
+import neonique.cbcplugin_new.combat.CombatManager;
+import neonique.cbcplugin_new.scoreboard.ClientSidebar;
 import neonique.cbcplugin_new.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -78,14 +80,14 @@ public class ShowdownSidebarManager extends GameSidebarManager {
 
         // Adding crossbow char to team string
         teamComponent = teamComponent.append(
-                Component.text(team.getPrefix() + " ").color(team.getColor()).decorate(TextDecoration.BOLD)
+                Component.text(team.prefix() + " ").color(team.textColor()).decorate(TextDecoration.BOLD)
         );
 
         // Adding team name to team string
-        String teamName = team.getTeamName() + " Team";
+        String teamName = team.name() + " Team";
         int teamNameLength = TextUtil.getPixelLengthOfText(teamName);
         teamComponent = teamComponent.append(
-                Component.text(teamName).color(team.getColor())
+                Component.text(teamName).color(team.textColor())
         );
 
         // Add space to make teams even
@@ -134,7 +136,7 @@ public class ShowdownSidebarManager extends GameSidebarManager {
         }
 
         if (game.getGameManager().isEventGame()) {
-            spectatorLeaderboardComponents = statCycle.getComponents(game.getPlayers());
+            spectatorLeaderboardComponents = statCycle.getComponents(game.players());
         }
 
         displayToEveryone.add(blankComponent());
@@ -198,3 +200,4 @@ public class ShowdownSidebarManager extends GameSidebarManager {
     }
 
 }
+*/

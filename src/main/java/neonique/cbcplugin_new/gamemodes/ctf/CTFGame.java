@@ -1,24 +1,27 @@
 package neonique.cbcplugin_new.gamemodes.ctf;
 
 import neonique.cbcplugin_new.CBCPlugin;
-import neonique.cbcplugin_new.gamemodes.CBCGamemode;
-import neonique.cbcplugin_new.gamemodes.GameContext;
+import neonique.cbcplugin_new.core.TeamGame;
+import neonique.cbcplugin_new.core.TeamLike;
+import neonique.cbcplugin_new.core.CBCGamemode;
+import neonique.cbcplugin_new.core.TeamGameContext;
 import neonique.cbcplugin_new.gamemodes._base.*;
-import neonique.cbcplugin_new.gameobjects.DeathBorder;
+import neonique.cbcplugin_new.gamemodes.ctf.tasks.CTFGlowManagerTask;
+import neonique.cbcplugin_new.gamemodes.ctf.tasks.CTFPlayersNearbyFlags;
+import neonique.cbcplugin_new.gamemodes.ctf.tasks.CTFStartGameTimer;
+import neonique.cbcplugin_new.mapconfig.CBCMap;
+import neonique.cbcplugin_new.mechanics.DeathBorder;
 import neonique.cbcplugin_new.listeners.gamemodes.CTFTeleportListener;
 import neonique.cbcplugin_new.listeners.gamemodes.PlayerNoMove;
-import neonique.cbcplugin_new.lobby.LobbyTeam;
 import neonique.cbcplugin_new.managers.GameBossBarManager;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.managers.CombatManager;
-import neonique.cbcplugin_new.playerclasses.CBCPlayer;
+import neonique.cbcplugin_new.combat.CombatManager;
+import neonique.cbcplugin_new.core.CBCPlayer;
 import neonique.cbcplugin_new.tasks.gamemodetasks.IncrementGameTimeTask;
-import neonique.cbcplugin_new.tasks.gamemodetasks.ctf.*;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.title.Title;
-import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
@@ -28,7 +31,7 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import java.time.Duration;
 import java.util.*;
 
-public class CTFGame extends TeamGame<CTFPlayer, CTFMap, CTFTeam> {
+public class CTFGame extends TeamGame<CTFPlayer, CTFTeam> {
 
     // Game related variables
     private int flagsStart = 4;
@@ -37,18 +40,15 @@ public class CTFGame extends TeamGame<CTFPlayer, CTFMap, CTFTeam> {
     private int flagsRemovedTimerIncrement = 600;
     private boolean allFlagsTaken = false;
 
+    // Map information
+    private CTFMapData mapData;
+
     // Sudden death variables
     private boolean suddenDeath = false;
     private DeathBorder suddenDeathBorder = null;
 
-    private boolean randomBases;
-    private List<Location> randomFlagLocations;
-    private HashMap<String, Location> nonRandomFlagLocations;
-    private List<Set<Location>> randomBaseSpawns;
-    private HashMap<String, Set<Location>> nonRandomBaseSpawns;
-
-    private int defensiveKillRadius;
-    private HashMap<Integer, Integer> respawnTimes;
+    private double defensiveKillRadius;
+    private List<Integer> respawnTimes;
 
     // Game event listeners and tasks
     private CTFPlayersNearbyFlags playersNearbyFlagsTask;
@@ -68,15 +68,12 @@ public class CTFGame extends TeamGame<CTFPlayer, CTFMap, CTFTeam> {
     }
 
     @Override
-    public CTFTeam createGamemodeTeam (LobbyTeam team, int teamNum) {
-        return new CTFTeam(this, team.getTeamId(),
-                Integer.toString(teamNum), team.getTeamName(), team.getColor(),
-                team.getPrefix(), team.getItem(), team.getGlassHead()
-        );
+    public CTFTeam createGamemodeTeam (TeamLike team, int teamNum) {
+        return new CTFTeam(this, team, Integer.toString(teamNum));
     }
 
     @Override
-    public CTFPlayer createGamemodePlayer (Player playerEntity) {
+    public CTFPlayer createPlayer(Player playerEntity) {
         return new CTFPlayer(this, getGameManager(), getCombatManager(), playerEntity);
     }
 
@@ -91,70 +88,47 @@ public class CTFGame extends TeamGame<CTFPlayer, CTFMap, CTFTeam> {
     }
 
     @Override
-    public void setupGame (GameContext ctx) {
+    public CBCMap getMap () {
+        return mapData.mapData();
+    }
+
+    @Override
+    public void setupGame (TeamGameContext ctx) {
 
         final GameManager gameManager = getGameManager();
         final CombatManager combatManager = getCombatManager();
         final World world = getWorld();
 
-        // Setup map
-        CTFMap map = (CTFMap) ctx.getMap();
-        setupMap(map);
+        // Create teams and players
+        List<TeamLike> teamTemplates = ctx.teams();
+        createTeams(teamTemplates);
 
-        // Setup default game variables
-        setupDefaultGameVars(ctx.getBoolVars(), ctx.getIntVars(), ctx.getStringVars());
+        // Set up game settings
+        CTFSettings gameSettings = (CTFSettings) ctx.gameSettings();
+        flagsStart = gameSettings.startingFlags();
+        flagsRemovedTimer = gameSettings.firstFlagRemovalTimer();
+        flagsRemovedTimerIncrement = gameSettings.nextFlagRemovalTimer();
+
+        // Set gamemode information
+        // Set up game commands
+        setGameCommands(new CTFGameCommands(this));
+
+        // Set up map
+        setupMap(ctx);
 
         // Set gamemode information
         createHeaderTitle();
 
-        // Enable weapons
-        combatManager.activateWeapons();
-        gameManager.resetPlayerList();
-
-        // Setup gamemode game variables
-        this.flagsStart = ctx.getIntVars().getOrDefault("flagsStart", 4);
-        this.flagsRemovedTimer = ctx.getIntVars().getOrDefault("initialFlagsRemovedTimer", 1800);
-        this.flagsRemovedTimerIncrement = ctx.getIntVars().getOrDefault("flagsRemovedTimerAfterFirst", 600);
-
-        // Setup game commands
-        setGameCommands(new CTFGameCommands(gameManager, combatManager, this));
+        // Activate combat manager
+        combatManager.activate(this);
+        combatManager.setupMap(getMap());
 
         // Setup teams/players
-        createTeams(ctx.getTeams());
+        setupTeams();
         teleportSpectators();
 
-        // Create random list of integers for randomizing team bases
-        List<Integer> randomIntegerList = new ArrayList<>();
-        if (randomBases) {
-            for (int i = 0; i < randomFlagLocations.size(); i++) randomIntegerList.add(i);
-            Collections.shuffle(randomIntegerList);
-        }
-
-        int teamNum = 0;
-        for (CTFTeam team : getTeams()) {
-
-            // Set team's base variables
-            if (randomBases) {
-                int index = randomIntegerList.get(teamNum);
-                team.setBaseVariables(randomFlagLocations.get(index), randomBaseSpawns.get(index));
-            }
-            else {
-                team.setBaseVariables(nonRandomFlagLocations.get(team.getTeamId()), nonRandomBaseSpawns.get(team.getTeamId()));
-            }
-
-            // Teleport all players to their spawn
-            for (CTFPlayer player : team.getPlayers()) {
-                player.resetPlayer();
-                player.teleportPlayerToSpawn(team.getPlayerSpawn(), map.getMapCentre());
-            }
-
-            teamNum++;
-        }
-
-        if (!map.isCanMoveAtGameStart()) {
-            playerNoMoveListener = new PlayerNoMove(gameManager);
-            CBCPlugin.getPlugin().getServer().getPluginManager().registerEvents(playerNoMoveListener, CBCPlugin.getPlugin());
-        }
+        playerNoMoveListener = new PlayerNoMove(gameManager);
+        CBCPlugin.getPlugin().getServer().getPluginManager().registerEvents(playerNoMoveListener, CBCPlugin.getPlugin());
 
         // Create Bossbar/Sidebar managers
         createUIManagers();
@@ -165,7 +139,6 @@ public class CTFGame extends TeamGame<CTFPlayer, CTFMap, CTFTeam> {
 
         glowManager = new CTFGlowManager(world, this);
         glowManager.activate();
-
         updateGlowTask = new CTFGlowManagerTask(this);
         updateGlowTask.runTaskTimer(CBCPlugin.getPlugin(), 0, 15);
 
@@ -174,10 +147,30 @@ public class CTFGame extends TeamGame<CTFPlayer, CTFMap, CTFTeam> {
 
     }
 
+    private void setupMap (TeamGameContext ctx) {
+        mapData = (CTFMapData) ctx.mapData();
+        defensiveKillRadius = mapData.defensiveKillRadius();
+        respawnTimes = mapData.respawnTimers();
+        if (mapData.deathBorderInfo() != null) {
+            suddenDeathBorder = new DeathBorder(getGameManager(), getMap().getMapCentre(), mapData.deathBorderInfo());
+        }
+    }
+
+    private void setupTeams () {
+        for (CTFTeam team : getTeams()) {
+            CTFBase base = mapData.getBase(team.teamColor());
+            team.setBaseVariables(base.flagLocation(), base.spawns());
+            for (CTFPlayer player : team.players()) {
+                player.resetPlayer();
+                player.teleportPlayerToSpawn(team.getPlayerSpawn(), getMap().getMapCentre());
+            }
+        }
+    }
+
     @Override
     public void gameWon (CTFTeam team) {
         super.gameWon(team);
-        for (CTFPlayer player : team.getPlayers()) {
+        for (CTFPlayer player : team.players()) {
             player.addGamePoints(40);
         }
         canCaptureOrTake = false;
@@ -187,9 +180,9 @@ public class CTFGame extends TeamGame<CTFPlayer, CTFMap, CTFTeam> {
     }
 
     @Override
-    public void resetGame() {
+    public void stop() {
 
-        super.resetGame();
+        super.stop();
 
         // Deactivate sudden death border if existent
         if (suddenDeathBorder != null) {
@@ -197,9 +190,7 @@ public class CTFGame extends TeamGame<CTFPlayer, CTFMap, CTFTeam> {
         }
 
         // If players are unable to move, disable the function
-        if (playerNoMoveListener != null) {
-            PlayerMoveEvent.getHandlerList().unregister(playerNoMoveListener);
-        }
+        PlayerMoveEvent.getHandlerList().unregister(playerNoMoveListener);
         PlayerTeleportEvent.getHandlerList().unregister(teleportListener);
 
         // Cancel all tasks
@@ -216,61 +207,29 @@ public class CTFGame extends TeamGame<CTFPlayer, CTFMap, CTFTeam> {
         return new CTFPostGameStats(this);
     }
 
-    public void setupMap (CTFMap map) {
-
-        super.setupMap(map);
-
-        // Get spawns
-        randomBases = map.isRandomBases();
-        if (randomBases) {
-            randomFlagLocations = map.getFlagLocations();
-            randomBaseSpawns = map.getBaseSpawns();
-        } else {
-            nonRandomFlagLocations = map.getFlagLocationsWithKeys();
-            nonRandomBaseSpawns = map.getBaseSpawnsWithKeys();
-        }
-
-        // Set other variables
-        respawnTimes = map.getRespawnTimes();
-        defensiveKillRadius = map.getdKillRadius();
-
-        // Setup sudden death
-        if (map.isSuddenDeathEnabled()) {
-            suddenDeathBorder = new DeathBorder(
-                    getGameManager(), map.getMapCentre(), map.getBorderShape(), map.getStartingBorderRadius(), map.getFinalBorderRadius(),
-                    map.getBorderTopY(), map.getBorderBottomY(), map.getBorderShrinkRate()
-            );
-        }
-    }
-
     public void startGame () {
 
-        getMap().fillBlocksAtEnd();
+        this.getMap().fillBlocksAtEnd();
 
-        if (!getMap().isCanMoveAtGameStart()) {
-            PlayerMoveEvent.getHandlerList().unregister(playerNoMoveListener);
-            playerNoMoveListener = null;
-        }
+        PlayerMoveEvent.getHandlerList().unregister(playerNoMoveListener);
 
         // Initialise all players
         for (CTFTeam team : getTeams()) {
-            for (CTFPlayer player : team.getPlayers()) {
+            for (CTFPlayer player : team.players()) {
                 player.playerSetup(2);
                 player.setTempImmune(60);
-
             }
         }
 
         // Start important tasks
         playersNearbyFlagsTask = new CTFPlayersNearbyFlags(this);
         playersNearbyFlagsTask.runTaskTimer(CBCPlugin.getPlugin(), 3, 2);
-
         canCaptureOrTake = true;
 
         // Start game length timer
         new IncrementGameTimeTask(this).runTaskTimer(CBCPlugin.getPlugin(), 20, 20);
-
         updateServerSidebar();
+
     }
 
     public void decrementRemoveFlagTimer () {
@@ -356,12 +315,11 @@ public class CTFGame extends TeamGame<CTFPlayer, CTFMap, CTFTeam> {
 
         // Check if sudden death should begin
         if (!allFlagsTaken && !flagsRemaining) {
-            if (getMap().isSuddenDeathEnabled()) {
-                startSuddenDeath();
-            }
+            startSuddenDeath();
         }
 
         allFlagsTaken = !flagsRemaining;
+
     }
 
     public void startSuddenDeath () {
@@ -378,9 +336,9 @@ public class CTFGame extends TeamGame<CTFPlayer, CTFMap, CTFTeam> {
         getCombatManager().disableAllHealPads();
 
         // Heal all players
-        for (CBCPlayer player : getGameManager().getAlivePlayers()) {
-            if (!player.isOnline()) continue;
-            player.getPlayer().setHealth(player.getMaxHealth());
+        for (CBCPlayer player : this.players()) {
+            if (!player.isAlive()) continue;
+            player.healToFull();
         }
 
         // Display title to everyone
@@ -434,16 +392,12 @@ public class CTFGame extends TeamGame<CTFPlayer, CTFMap, CTFTeam> {
         return flagsStart;
     }
 
-    public int getDefensiveKillRadius() {
+    public double getDefensiveKillRadius() {
         return defensiveKillRadius;
     }
 
     public int getRespawnTime(int teamAmount) {
-        if (teamAmount > 5) {
-            return respawnTimes.get(5);
-        } else {
-            return respawnTimes.get(teamAmount);
-        }
+        return respawnTimes.get(Math.min(respawnTimes.size() - 1, teamAmount - 1));
     }
 
     @Override

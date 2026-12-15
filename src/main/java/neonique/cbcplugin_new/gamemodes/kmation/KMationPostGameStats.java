@@ -1,7 +1,6 @@
 package neonique.cbcplugin_new.gamemodes.kmation;
 
 import neonique.cbcplugin_new.gamemodes._base.PostGameStats;
-import neonique.cbcplugin_new.playerclasses.CBCPlayer;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -39,7 +38,7 @@ public class KMationPostGameStats extends PostGameStats {
         );
 
         // Sort players on statistics
-        List<KMationPlayer> playersList = game.getPlayers();
+        List<KMationPlayer> playersList = game.players();
 
         List<KMationPlayer> playersByKills = new ArrayList<>(playersList);
         playersByKills.sort(Comparator.comparingInt(KMationPlayer::getKills));
@@ -72,9 +71,9 @@ public class KMationPostGameStats extends PostGameStats {
 
         // Adding lore fields
         List<Component> loreList = new ArrayList<>();
-        addLoreField(loreList, "Map", game.getMap().getMapName(), NamedTextColor.GREEN);
+        addLoreField(loreList, "Map", game.getMap().name(), NamedTextColor.GREEN);
         if (game.getWinner() != null) {
-            addLoreField(loreList, "Winner", game.getWinner().getName(), NamedTextColor.GREEN);
+            addLoreField(loreList, "Winner", game.getWinner().name(), NamedTextColor.GREEN);
         }
 
         addLoreBlankLine(loreList);
@@ -88,7 +87,7 @@ public class KMationPostGameStats extends PostGameStats {
         inventory.setItem(0, gameSummaryItem);
 
         // Sort players on statistics
-        List<KMationPlayer> playersList = game.getPlayers();
+        List<KMationPlayer> playersList = game.players();
         playersList.sort(Comparator.comparingInt(KMationPlayer::getCyclesSurvived).reversed()
                 .thenComparing(Comparator.comparingInt(KMationPlayer::getCycleKills).reversed())
                 .thenComparing(Comparator.comparingInt(KMationPlayer::getKills).reversed())
@@ -108,7 +107,7 @@ public class KMationPostGameStats extends PostGameStats {
             playerItemMeta.setOwningPlayer(player.getOfflinePlayer());
 
             playerItemMeta.displayName(
-                    player.getNameComponent().color(NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE)
+                    player.nameComponent().color(NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE)
             );
 
             List<Component> playerLoreList = new ArrayList<>();
