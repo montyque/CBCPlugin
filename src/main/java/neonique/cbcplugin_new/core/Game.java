@@ -13,7 +13,6 @@ import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.audience.ForwardingAudience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.World;
@@ -263,7 +262,7 @@ public abstract class Game<P extends CBCPlayer> implements PlayerSession<P>, For
 
     public void removeFromAudience (UUID playerUUID) {
         audiences.remove(playerUUID);
-        if (sidebarManager != null) sidebarManager.removePlayerUUID(playerUUID);
+        if (sidebarManager != null) sidebarManager.unregisterPlayer(playerUUID);
     }
 
     public Collection<Player> spectators () {

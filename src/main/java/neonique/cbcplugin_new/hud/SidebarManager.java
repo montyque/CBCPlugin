@@ -1,6 +1,5 @@
 package neonique.cbcplugin_new.hud;
 
-import neonique.cbcplugin_new.CBCPlugin;
 import net.megavex.scoreboardlibrary.api.ScoreboardLibrary;
 import net.megavex.scoreboardlibrary.api.sidebar.Sidebar;
 import org.bukkit.Bukkit;
@@ -12,16 +11,14 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 public class SidebarManager implements Listener {
 
     private final Plugin plugin;
     private final ScoreboardLibrary library;
     private SidebarProvider provider = null;
+    private final Collection<UUID> registeredPlayers = new HashSet<>();
     private final Map<UUID, Sidebar> playerSidebars = new HashMap<>();
     private boolean active = false;
 
@@ -47,7 +44,7 @@ public class SidebarManager implements Listener {
     public void deactivate () {
         if (!active) throw new IllegalStateException("Sidebar manager is not active");
         active = false;
-        Map.copyOf(playerSidebars).forEach((u, s) -> s.close());
+        Map.copyOf(playerSidebars).forEach((u, s) -> {if (s != null) s.close();});
         HandlerList.unregisterAll(this);
     }
 
@@ -55,6 +52,7 @@ public class SidebarManager implements Listener {
     /// If the player with the given UUID is online, a new sidebar will be created for them.
     /// @param playerUUID The UUID of the player to add.
     public void registerPlayer (UUID playerUUID) {
+        registeredPlayers.add(playerUUID);
         Player p = Bukkit.getPlayer(playerUUID);
         if (p != null && p.isOnline()) {
             assignNewSidebar(p);
@@ -73,9 +71,10 @@ public class SidebarManager implements Listener {
 
     /// Unregisters a player from the sidebar, which also closes the player's sidebar.
     /// @param uuid The UUID of the player to remove.
-    public void removePlayerUUID (UUID uuid) {
+    public void unregisterPlayer(UUID uuid) {
         Optional.ofNullable(playerSidebars.get(uuid)).ifPresent(Sidebar::close);
         playerSidebars.remove(uuid);
+        registeredPlayers.remove(uuid);
     }
 
     public boolean isActive () {
@@ -114,7 +113,7 @@ public class SidebarManager implements Listener {
     @EventHandler
     public void onPlayerJoin (PlayerJoinEvent e) {
         Player p = e.getPlayer();
-        if (playerSidebars.containsKey(p.getUniqueId())) {
+        if (registeredPlayers.contains(p.getUniqueId())) {
             assignNewSidebar(p);
             updatePlayer(p);
         }
@@ -125,10 +124,10 @@ public class SidebarManager implements Listener {
     @EventHandler
     public void onPlayerQuit (PlayerQuitEvent e) {
         Player p = e.getPlayer();
-        if (playerSidebars.containsKey(p.getUniqueId())) {
+        if (registeredPlayers.contains(p.getUniqueId())) {
             Sidebar s = playerSidebars.get(p.getUniqueId());
             if (s != null) s.close();
-            playerSidebars.put(p.getUniqueId(), null);
+            playerSidebars.remove(p.getUniqueId());
         }
     }
 

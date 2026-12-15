@@ -1,6 +1,5 @@
 package neonique.cbcplugin_new.hud;
 
-import neonique.cbcplugin_new.CBCPlugin;
 import net.kyori.adventure.text.Component;
 import net.megavex.scoreboardlibrary.api.sidebar.component.ComponentSidebarLayout;
 import net.megavex.scoreboardlibrary.api.sidebar.component.SidebarComponent;
@@ -18,7 +17,6 @@ public interface SidebarProvider {
     SidebarComponent lines (Player player);
 
     default ComponentSidebarLayout getSidebarLayout (Player player) {
-        CBCPlugin.getPlugin().getLogger().info("Getting sidebar layout for player: " + player.getName());
         return new ComponentSidebarLayout(title(), lines(player));
     }
 
