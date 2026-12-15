@@ -1,22 +1,17 @@
 package neonique.cbcplugin_new.gamemodes.holdthegold;
 
 import neonique.cbcplugin_new.CBCPlugin;
-import neonique.cbcplugin_new.core.TeamGame;
-import neonique.cbcplugin_new.core.TeamLike;
-import neonique.cbcplugin_new.core.CBCGamemode;
-import neonique.cbcplugin_new.core.FFAGameContext;
-import neonique.cbcplugin_new.core.TeamGameContext;
+import neonique.cbcplugin_new.gamemodes.CBCGamemode;
+import neonique.cbcplugin_new.gamemodes.GameContext;
 import neonique.cbcplugin_new.gamemodes._base.*;
-import neonique.cbcplugin_new.gamemodes.holdthegold.tasks.HTGPlayerNearbyGold;
-import neonique.cbcplugin_new.gamemodes.holdthegold.tasks.HTGScoreTask;
-import neonique.cbcplugin_new.gamemodes.holdthegold.tasks.HTGStartGameTimer;
+import neonique.cbcplugin_new.lobby.LobbyTeam;
 import neonique.cbcplugin_new.managers.GameBossBarManager;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.combat.CombatManager;
-import neonique.cbcplugin_new.mapconfig.CBCMap;
+import neonique.cbcplugin_new.managers.CombatManager;
 import neonique.cbcplugin_new.scoreboard.CBCScoreboardManager;
 import neonique.cbcplugin_new.scoreboard.CBCScoreboardTeam;
 import neonique.cbcplugin_new.tasks.gamemodetasks.IncrementGameTimeTask;
+import neonique.cbcplugin_new.tasks.gamemodetasks.holdthegold.*;
 import neonique.cbcplugin_new.util.StringUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -31,6 +26,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scoreboard.Team;
 
 import java.util.*;
 
@@ -69,22 +65,15 @@ public class HTGGame extends TeamGame<HTGPlayer, HTGMap, HTGTeam> {
     }
 
     @Override
-    public CBCMap getMap() {
-        return ;
+    public HTGTeam createGamemodeTeam (LobbyTeam team, int teamNum) {
+        return new HTGTeam(this, team.getTeamId(),
+                Integer.toString(teamNum), team.getTeamName(), team.getColor(),
+                team.getPrefix(), team.getItem(), team.getGlassHead()
+        );
     }
 
     @Override
-    public HTGTeam createGamemodeTeam (TeamLike team, int teamNum) {
-        return new HTGTeam(this, team, Integer.toString(teamNum));
-    }
-
-    @Override
-    public void setupGame(TeamGameContext context) {
-
-    }
-
-    @Override
-    public HTGPlayer createPlayer(Player playerEntity) {
+    public HTGPlayer createGamemodePlayer (Player playerEntity) {
         return new HTGPlayer(this, getGameManager(), getCombatManager(), playerEntity);
     }
 
@@ -99,7 +88,7 @@ public class HTGGame extends TeamGame<HTGPlayer, HTGMap, HTGTeam> {
     }
 
     @Override
-    public void setupGame (FFAGameContext ctx) {
+    public void setupGame (GameContext ctx) {
 
         final GameManager gameManager = getGameManager();
         final CombatManager combatManager = getCombatManager();
@@ -115,7 +104,8 @@ public class HTGGame extends TeamGame<HTGPlayer, HTGMap, HTGTeam> {
         createHeaderTitle();
 
         // Enable weapons
-        combatManager.activate(this);
+        combatManager.activateWeapons();
+        gameManager.resetPlayerList();
 
         // Setup default game variables
         setupDefaultGameVars(ctx.getBoolVars(), ctx.getIntVars(), ctx.getStringVars());
@@ -127,7 +117,7 @@ public class HTGGame extends TeamGame<HTGPlayer, HTGMap, HTGTeam> {
         this.finalRunLength = Math.min(ctx.getIntVars().getOrDefault("finalRunLength", 7), pointsStart);
 
         // Setup game commands
-        setGameCommands(new HTGGameCommands(this));
+        setGameCommands(new HTGGameCommands(gameManager, combatManager, this));
 
         // Create teams and players
         HashMap<String, Location> teamSpawns = map.getTeamSpawns();
@@ -137,16 +127,16 @@ public class HTGGame extends TeamGame<HTGPlayer, HTGMap, HTGTeam> {
         for (HTGTeam team : getTeams()) {
 
             // Setup team's spawn
-            Location spawn = teamSpawns.get(team.id());
+            Location spawn = teamSpawns.get(team.getTeamId());
             if (spawn == null) {
-                throw new IllegalArgumentException("Team with id '" + team.id() + "' does not have a spawn!");
+                throw new IllegalArgumentException("Team with id '" + team.getTeamId() + "' does not have a spawn!");
             }
 
             team.setStartSpawn(spawn);
             team.createSpawnBox();
 
             // Teleport all players to their spawn
-            for (HTGPlayer player : team.players()) {
+            for (HTGPlayer player : team.getPlayers()) {
                 player.resetPlayer();
                 player.teleportPlayerToSpawn(spawn, map.getGoldSpawn());
             }
@@ -177,16 +167,16 @@ public class HTGGame extends TeamGame<HTGPlayer, HTGMap, HTGTeam> {
         super.gameWon(team);
 
         // Add bonus points for winning
-        for (HTGPlayer player : team.players()) {
+        for (HTGPlayer player : team.getPlayers()) {
             player.addGamePoints(40);
         }
 
     }
 
     @Override
-    public void stop() {
+    public void resetGame () {
 
-        super.stop();
+        super.resetGame();
 
         getGameManager().getCbcScoreboardManager().unregisterTeam(goldTeam);
 
@@ -203,14 +193,14 @@ public class HTGGame extends TeamGame<HTGPlayer, HTGMap, HTGTeam> {
 
     public void startGame () {
 
-        this.getMap().fillBlocksAtEnd();
+        getMap().fillBlocksAtEnd();
 
         // Remove boxes in spawns
         for (HTGTeam team : getTeams()) {
             team.removeSpawnBox();
 
             // Initialise all players
-            for (HTGPlayer player : team.players()) {
+            for (HTGPlayer player : team.getPlayers()) {
                 if (!player.isOnline()) continue;
                 player.playerSetup(2);
                 player.setTempImmune(60);
@@ -252,7 +242,7 @@ public class HTGGame extends TeamGame<HTGPlayer, HTGMap, HTGTeam> {
         super.setupMap(map);
 
         // Get spawns for players and for the gold
-        spawns = map.getHTGSpawns(this);
+        spawns = map.getHTGSpawns();
         goldSpawn = map.getGoldSpawn();
 
     }
@@ -271,7 +261,7 @@ public class HTGGame extends TeamGame<HTGPlayer, HTGMap, HTGTeam> {
         // Send message
         getGameManager().sendGlobalMessage(
                 Component.newline().append(Component.text("GOLD PICKED UP > ").color(NamedTextColor.WHITE).decorate(TextDecoration.BOLD))
-                        .append(player.nameComponent())
+                        .append(player.getNameComponent())
                         .append(Component.text(" has picked up the gold!").color(NamedTextColor.WHITE))
         );
 
@@ -300,7 +290,7 @@ public class HTGGame extends TeamGame<HTGPlayer, HTGMap, HTGTeam> {
             if (team.getScore() <= finalRunLength) {
                 team.setScore(finalRunLength);
                 getGameManager().sendGlobalMessage(
-                        Component.text(team.name() + "'s score has been reset to " + finalRunLength + "!").color(team.textColor()).decorate(TextDecoration.BOLD)
+                        Component.text(team.getTeamName() + "'s score has been reset to " + finalRunLength + "!").color(team.getColor()).decorate(TextDecoration.BOLD)
                 );
             } else {
                 if (playerScored) {
@@ -314,7 +304,7 @@ public class HTGGame extends TeamGame<HTGPlayer, HTGMap, HTGTeam> {
         // Send message
         getGameManager().sendGlobalMessage(
                 Component.newline().append(Component.text("GOLD DROPPED > ").color(NamedTextColor.WHITE).decorate(TextDecoration.BOLD))
-                        .append(goldHolder.nameComponent())
+                        .append(goldHolder.getNameComponent())
                         .append(Component.text(" has dropped the gold!").color(NamedTextColor.WHITE))
                         .append(Component.newline())
         );
@@ -350,13 +340,13 @@ public class HTGGame extends TeamGame<HTGPlayer, HTGMap, HTGTeam> {
             getGameManager().playGlobalSound(Sound.BLOCK_NOTE_BLOCK_BIT, 100, 2);
             if (teamScoring.getScore() == 1) {
                 getGameManager().sendGlobalMessage(
-                        Component.text(teamScoring.name() + " is 1 point away from winning!")
-                                .color(teamScoring.textColor()).decorate(TextDecoration.BOLD)
+                        Component.text(teamScoring.getTeamName() + " is 1 point away from winning!")
+                                .color(teamScoring.getColor()).decorate(TextDecoration.BOLD)
                 );
             } else {
                 getGameManager().sendGlobalMessage(
-                        Component.text(teamScoring.name() + " is " + teamScoring.getScore() + " points away from winning!")
-                                .color(teamScoring.textColor()).decorate(TextDecoration.BOLD)
+                        Component.text(teamScoring.getTeamName() + " is " + teamScoring.getScore() + " points away from winning!")
+                                .color(teamScoring.getColor()).decorate(TextDecoration.BOLD)
                 );
             }
         }
@@ -377,7 +367,7 @@ public class HTGGame extends TeamGame<HTGPlayer, HTGMap, HTGTeam> {
                 getGameManager().sendGlobalMessage(
                         Component.newline()
                                 .append(Component.text("GAME PLACEMENT > ").decorate(TextDecoration.BOLD).color(NamedTextColor.WHITE))
-                                .append(Component.text(teamScoring.name()).decorate(TextDecoration.BOLD).color(teamScoring.textColor()))
+                                .append(Component.text(teamScoring.getTeamName()).decorate(TextDecoration.BOLD).color(teamScoring.getColor()))
                                 .append(Component.text(" has placed " + StringUtil.getPlacementString(teamsWon) + "!").color(NamedTextColor.WHITE))
                                 .append(Component.newline())
                 );

@@ -1,9 +1,9 @@
 package neonique.cbcplugin_new.gamemodes.ctf;
 
-import neonique.cbcplugin_new.core.CBCTeam;
+import neonique.cbcplugin_new.gamemodes._base.CBCTeam;
 import neonique.cbcplugin_new.gamemodes._base.PlayerStatObject;
 import neonique.cbcplugin_new.gamemodes._base.PostGameStats;
-import neonique.cbcplugin_new.core.CBCPlayer;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -32,7 +32,7 @@ public class CTFPostGameStats extends PostGameStats {
         this.game = game;
 
         // Sort players on statistics
-        playersList = game.players();
+        playersList = game.getPlayers();
 
         if (!playersList.isEmpty()) {
 
@@ -112,9 +112,9 @@ public class CTFPostGameStats extends PostGameStats {
 
         // Adding lore fields
         List<Component> loreList = new ArrayList<>();
-        addLoreField(loreList, "Map", game.getMap().name(), NamedTextColor.GREEN);
+        addLoreField(loreList, "Map", game.getMap().getMapName(), NamedTextColor.GREEN);
         if (game.getWinner() != null) {
-            addLoreField(loreList, "Winner", game.getWinner().name(), game.getWinner().textColor());
+            addLoreField(loreList, "Winner", game.getWinner().getTeamName(), game.getWinner().getColor());
         }
 
         addLoreBlankLine(loreList);
@@ -133,7 +133,7 @@ public class CTFPostGameStats extends PostGameStats {
         CTFTeam team = game.getTypedTeam(rawTeam);
 
         // Create item for team statistics
-        ItemStack teamItem = team.getIconItem().clone();
+        ItemStack teamItem = team.getItem().clone();
         ItemMeta teamItemMeta = teamItem.getItemMeta();
         List<Component> teamLoreList = new ArrayList<>();
 
@@ -141,7 +141,7 @@ public class CTFPostGameStats extends PostGameStats {
         int teamTotalKills = 0;
         int teamTotalDKills = 0;
         int teamTotalCaptures = 0;
-        for (CTFPlayer player : team.players()) {
+        for (CTFPlayer player : team.getPlayers()) {
             teamTotalKills += player.getKills();
             teamTotalDKills += player.getDefensiveKills();
             teamTotalCaptures += player.getFlagsCaptured();
@@ -167,7 +167,7 @@ public class CTFPostGameStats extends PostGameStats {
         }
 
         // Get list of teams (this is converting the CBC players to showdown players)
-        List<CTFPlayer> teamPlayersList = new ArrayList<>(team.players());
+        List<CTFPlayer> teamPlayersList = new ArrayList<>(team.getPlayers());
 
         addLoreBlankLine(teamLoreList);
 
@@ -184,17 +184,17 @@ public class CTFPostGameStats extends PostGameStats {
         if (!teamPlayersList.isEmpty()) {
             // Add team most kills and team most time alive
             CTFPlayer mostKillsPlayer = teamPlayersByKills.get(0);
-            addLoreField(teamLoreList, "Most Kills", mostKillsPlayer.name()
+            addLoreField(teamLoreList, "Most Kills", mostKillsPlayer.getName()
                     + " (" + mostKillsPlayer.getKills() + ")", NamedTextColor.GREEN);
 
             // Add team most kills and team most time alive
             CTFPlayer mostDKillsPlayer = teamPlayersByDKills.get(0);
-            addLoreField(teamLoreList, "Most Defensive Kills", mostDKillsPlayer.name()
+            addLoreField(teamLoreList, "Most Defensive Kills", mostDKillsPlayer.getName()
                     + " (" + mostDKillsPlayer.getDefensiveKills() + ")", NamedTextColor.GREEN);
 
             // Add team most kills and team most time alive
             CTFPlayer mostFlagsCaptPlayer = teamPlayersByFlagsCaptured.get(0);
-            addLoreField(teamLoreList, "Most Flags Captured", mostFlagsCaptPlayer.name()
+            addLoreField(teamLoreList, "Most Flags Captured", mostFlagsCaptPlayer.getName()
                     + " (" + mostFlagsCaptPlayer.getFlagsCaptured() + ")", NamedTextColor.GREEN);
         }
 
@@ -215,7 +215,7 @@ public class CTFPostGameStats extends PostGameStats {
         playerItemMeta.setOwningPlayer(player.getOfflinePlayer());
 
         playerItemMeta.displayName(
-                player.nameComponent().decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE)
+                player.getNameComponent().decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE)
         );
 
         List<Component> playerLoreList = new ArrayList<>();
@@ -270,6 +270,6 @@ public class CTFPostGameStats extends PostGameStats {
     public Inventory createInventoryGui (Player user) {
 
         return inventoryGuiGenerate(user, true,
-                new ArrayList<>(game.getTeams()), new ArrayList<>(game.players()));
+                new ArrayList<>(game.getTeams()), new ArrayList<>(game.getPlayers()));
     }
 }

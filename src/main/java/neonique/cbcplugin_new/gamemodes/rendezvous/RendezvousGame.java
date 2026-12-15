@@ -1,18 +1,17 @@
 package neonique.cbcplugin_new.gamemodes.rendezvous;
 
 import neonique.cbcplugin_new.CBCPlugin;
-import neonique.cbcplugin_new.core.TeamGame;
-import neonique.cbcplugin_new.core.TeamLike;
-import neonique.cbcplugin_new.core.CBCGamemode;
-import neonique.cbcplugin_new.core.FFAGameContext;
+import neonique.cbcplugin_new.gamemodes.CBCGamemode;
+import neonique.cbcplugin_new.gamemodes.GameContext;
 import neonique.cbcplugin_new.gamemodes._base.*;
 import neonique.cbcplugin_new.listeners.gamemodes.PlayerNoMove;
+import neonique.cbcplugin_new.lobby.LobbyTeam;
 import neonique.cbcplugin_new.managers.GameBossBarManager;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.combat.CombatManager;
+import neonique.cbcplugin_new.managers.CombatManager;
 import neonique.cbcplugin_new.tasks.gamemodetasks.IncrementGameTimeTask;
-import neonique.cbcplugin_new.gamemodes.rendezvous.tasks.RendezvousCheckpointTask;
-import neonique.cbcplugin_new.gamemodes.rendezvous.tasks.RendezvousStartTimer;
+import neonique.cbcplugin_new.tasks.gamemodetasks.rendezvous.RendezvousCheckpointTask;
+import neonique.cbcplugin_new.tasks.gamemodetasks.rendezvous.RendezvousStartTimer;
 import neonique.cbcplugin_new.util.StringUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -42,7 +41,7 @@ public class RendezvousGame extends TeamGame<RendezvousPlayer, RendezvousMap, Re
     // Map related variables
     private List<RendezvousCheckpoint> checkpoints;
     private List<RendezvousSpawn> spawns;
-    private Map<String, List<Location>> teamStartSpawns;
+    private HashMap<String, Set<Location>> teamStartSpawns;
     private boolean finalCheckpointEnabled;
     private RendezvousCheckpoint finalCheckpoint;
 
@@ -67,12 +66,15 @@ public class RendezvousGame extends TeamGame<RendezvousPlayer, RendezvousMap, Re
     }
 
     @Override
-    public RendezvousTeam createGamemodeTeam (TeamLike team, int teamNum) {
-        return new RendezvousTeam(this, team, Integer.toString(teamNum));
+    public RendezvousTeam createGamemodeTeam (LobbyTeam team, int teamNum) {
+        return new RendezvousTeam(this, team.getTeamId(),
+                Integer.toString(teamNum), team.getTeamName(), team.getColor(),
+                team.getPrefix(), team.getItem(), team.getGlassHead()
+        );
     }
 
     @Override
-    public RendezvousPlayer createPlayer(Player playerEntity) {
+    public RendezvousPlayer createGamemodePlayer (Player playerEntity) {
         return new RendezvousPlayer(this, getGameManager(), getCombatManager(), playerEntity);
     }
 
@@ -92,7 +94,7 @@ public class RendezvousGame extends TeamGame<RendezvousPlayer, RendezvousMap, Re
         super.setupMap(map);
 
         teamStartSpawns = map.getTeamStartSpawns();
-        spawns = map.getRandomSpawns(this);
+        spawns = map.getRandomSpawns();
         checkpoints = map.getCheckpoints();
 
         // Get min and max checkpoint distance
@@ -107,7 +109,7 @@ public class RendezvousGame extends TeamGame<RendezvousPlayer, RendezvousMap, Re
     }
 
     @Override
-    public void setupGame (FFAGameContext ctx) {
+    public void setupGame (GameContext ctx) {
 
         final GameManager gameManager = getGameManager();
         final CombatManager combatManager = getCombatManager();
@@ -122,10 +124,11 @@ public class RendezvousGame extends TeamGame<RendezvousPlayer, RendezvousMap, Re
         createHeaderTitle();
 
         // Enable weapons
-        combatManager.activate(this);
+        combatManager.activateWeapons();
+        gameManager.resetPlayerList();
 
         // Set game commands
-        setGameCommands(new RendezvousGameCommands(this));
+        setGameCommands(new RendezvousGameCommands(gameManager, combatManager, this));
 
         // Setup gamemode game variables
         this.scoreStart = ctx.getIntVars().getOrDefault("checkpointsToWin", 8);
@@ -160,24 +163,24 @@ public class RendezvousGame extends TeamGame<RendezvousPlayer, RendezvousMap, Re
         // Teleport all players
         for (RendezvousTeam team : getTeams()) {
 
-            team.setSpawns(teamStartSpawns.get(team.id()));
+            team.setSpawns(teamStartSpawns.get(team.getTeamId()));
 
             List<Location> teamSpawnList = new ArrayList<>(team.getSpawns());
             Collections.shuffle(teamSpawnList);
 
             int playerinc = 0; // Increments every time we teleport a player
-            for (RendezvousPlayer player : team.players()) {
+            for (RendezvousPlayer player : team.getPlayers()) {
 
                 player.resetPlayer();
 
                 // Spawns players in different spawnpoints - reason playerinc is used
-                player.teleportPlayerToSpawn(teamSpawnList.get(playerinc % teamSpawnList.size()), this.getMap().getMapCentre());
+                player.teleportPlayerToSpawn(teamSpawnList.get(playerinc % teamSpawnList.size()), getMap().getMapCentre());
                 playerinc++;
 
             }
 
             // Select a player's runner
-            String teamId = team.id();
+            String teamId = team.getTeamId();
             String runnerOrderString = ctx.getStringVars().getOrDefault("_" + teamId + "RunnerOrder", "0").toLowerCase();
 
             team.setRunnerQueue(runnerOrderString);
@@ -208,7 +211,7 @@ public class RendezvousGame extends TeamGame<RendezvousPlayer, RendezvousMap, Re
     public void gameWon (RendezvousTeam team) {
 
         super.gameWon(team);
-        for (RendezvousPlayer player : team.players()) {
+        for (RendezvousPlayer player : team.getPlayers()) {
             player.addGamePoints(40);
         }
 
@@ -217,9 +220,9 @@ public class RendezvousGame extends TeamGame<RendezvousPlayer, RendezvousMap, Re
     }
 
     @Override
-    public void stop() {
+    public void resetGame() {
 
-        super.stop();
+        super.resetGame();
 
         // Cancel tasks
         cancelTask(startGameTimer);
@@ -246,7 +249,7 @@ public class RendezvousGame extends TeamGame<RendezvousPlayer, RendezvousMap, Re
 
     public void startGame() {
 
-        this.getMap().fillBlocksAtEnd();
+        getMap().fillBlocksAtEnd();
 
         // Allow players to move
         PlayerMoveEvent.getHandlerList().unregister(playerNoMoveListener);
@@ -254,7 +257,7 @@ public class RendezvousGame extends TeamGame<RendezvousPlayer, RendezvousMap, Re
 
         // Initialise all players
         for (RendezvousTeam team : getTeams()) {
-            for (RendezvousPlayer player : team.onlinePlayers()) {
+            for (RendezvousPlayer player : team.getOnlinePlayers()) {
                 player.playerSetup(2);
                 player.setTempImmune(60);
                 if (player.isPlayerRunner()) {
@@ -332,7 +335,7 @@ public class RendezvousGame extends TeamGame<RendezvousPlayer, RendezvousMap, Re
             getGameManager().sendGlobalMessage(
                     Component.newline()
                             .append(Component.text("GAME PLACEMENT > ").decorate(TextDecoration.BOLD).color(NamedTextColor.WHITE))
-                            .append(Component.text(team.name()).decorate(TextDecoration.BOLD).color(team.textColor()))
+                            .append(Component.text(team.getTeamName()).decorate(TextDecoration.BOLD).color(team.getColor()))
                             .append(Component.text(" has placed " + StringUtil.getPlacementString(teamsWon) + "!").color(NamedTextColor.WHITE))
                             .append(Component.newline())
             );

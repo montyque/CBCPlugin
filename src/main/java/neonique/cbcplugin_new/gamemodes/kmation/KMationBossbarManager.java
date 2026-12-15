@@ -1,7 +1,7 @@
 package neonique.cbcplugin_new.gamemodes.kmation;
 
 import neonique.cbcplugin_new.managers.GameBossBarManager;
-import neonique.cbcplugin_new.core.CBCPlayer;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
 import neonique.cbcplugin_new.util.StringUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -33,7 +33,7 @@ public class KMationBossbarManager extends GameBossBarManager {
         // If there's a winner then set bossbar
         if (game.getWinner() != null) {
             CBCPlayer winningPlayer = game.getWinner();
-            cycleInfo = smallText(winningPlayer.name().toUpperCase() + " WINS!")
+            cycleInfo = smallText(winningPlayer.getName().toUpperCase() + " WINS!")
                     .color(NamedTextColor.GREEN);
         }
         // Display timer
@@ -71,7 +71,7 @@ public class KMationBossbarManager extends GameBossBarManager {
         setServerText(2, cycleInfo);
 
         // Go through each team and each player in every team
-        for (KMationPlayer player : game.players()) {
+        for (KMationPlayer player : game.getPlayers()) {
 
             if (!player.isOnline()) continue;
             Component placeComponent;

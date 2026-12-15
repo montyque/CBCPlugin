@@ -1,10 +1,9 @@
 package neonique.cbcplugin_new.gamemodes.showdown;
 
-/*
-import neonique.cbcplugin_new.core.CBCTeam;
+import neonique.cbcplugin_new.gamemodes._base.CBCTeam;
 import neonique.cbcplugin_new.gamemodes._base.PlayerStatObject;
 import neonique.cbcplugin_new.gamemodes._base.PostGameStats;
-import neonique.cbcplugin_new.core.CBCPlayer;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -32,7 +31,7 @@ public class ShowdownPostGameStats extends PostGameStats {
         this.game = game;
 
         // Sort players on statistics
-        List<ShowdownPlayer> playersList = game.players();
+        List<ShowdownPlayer> playersList = game.getPlayers();
 
         if (!playersList.isEmpty()) {
 
@@ -68,7 +67,7 @@ public class ShowdownPostGameStats extends PostGameStats {
         Collections.reverse(teamsByScore);
         int i = 0; // Number used to track the amount of teams added to the component - this is used for the dashes between numbers
         for (ShowdownTeam team : teamsByScore) {
-            finalScore = finalScore.append(Component.text(team.getRoundsWon()).color(team.textColor()));
+            finalScore = finalScore.append(Component.text(team.getRoundsWon()).color(team.getColor()));
             i++;
             if (i != teamsByScore.size()) {
                 finalScore = finalScore.append(Component.text("-").color(NamedTextColor.WHITE));
@@ -78,7 +77,7 @@ public class ShowdownPostGameStats extends PostGameStats {
         audience.sendMessage(finalScore);
 
         // Sort players on statistics
-        List<ShowdownPlayer> playersList = game.players();
+        List<ShowdownPlayer> playersList = game.getPlayers();
 
         if (!playersList.isEmpty()) {
 
@@ -110,7 +109,7 @@ public class ShowdownPostGameStats extends PostGameStats {
     @Override
     public Inventory createInventoryGui (Player user) {
         return inventoryGuiGenerate(user, true,
-                new ArrayList<>(game.getTeams()), new ArrayList<>(game.players()));
+                new ArrayList<>(game.getTeams()), new ArrayList<>(game.getPlayers()));
     }
 
     @Override
@@ -122,10 +121,10 @@ public class ShowdownPostGameStats extends PostGameStats {
 
         // Adding lore fields
         List<Component> loreList = new ArrayList<>();
-        addLoreField(loreList, "Map", game.getMap().name(), NamedTextColor.GREEN);
+        addLoreField(loreList, "Map", game.getMap().getMapName(), NamedTextColor.GREEN);
         addLoreField(loreList, "Rounds", String.valueOf(game.getRoundNumber()), NamedTextColor.GREEN);
         if (game.getWinner() != null) {
-            addLoreField(loreList, "Winner", game.getWinner().name(), game.getWinner().textColor());
+            addLoreField(loreList, "Winner", game.getWinner().getTeamName(), game.getWinner().getColor());
         }
         // Add final score to lore
         Component teamScoreLore = Component.text("Score: ").color(NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE);
@@ -134,7 +133,7 @@ public class ShowdownPostGameStats extends PostGameStats {
         Collections.reverse(teamsByScore);
         int i = 0; // Number used to track the amount of teams added to the component - this is used for the dashes between numbers
         for (ShowdownTeam team : teamsByScore) {
-            teamScoreLore = teamScoreLore.append(Component.text(team.getRoundsWon()).color(team.textColor()).decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE));
+            teamScoreLore = teamScoreLore.append(Component.text(team.getRoundsWon()).color(team.getColor()).decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE));
             i++;
             if (i != teamsByScore.size()) {
                 teamScoreLore = teamScoreLore.append(Component.text(" - ").color(NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE));
@@ -166,7 +165,7 @@ public class ShowdownPostGameStats extends PostGameStats {
         playerItemMeta.setOwningPlayer(player.getOfflinePlayer());
 
         playerItemMeta.displayName(
-                player.nameComponent().decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE)
+                player.getNameComponent().decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE)
         );
 
         List<Component> playerLoreList = new ArrayList<>();
@@ -208,7 +207,7 @@ public class ShowdownPostGameStats extends PostGameStats {
         ShowdownTeam team = game.getTypedTeam(rawTeam);
 
         // Create item for team statistics
-        ItemStack teamItem = team.getIconItem().clone();
+        ItemStack teamItem = team.getItem().clone();
         ItemMeta teamItemMeta = teamItem.getItemMeta();
         List<Component> teamLoreList = new ArrayList<>();
 
@@ -216,19 +215,19 @@ public class ShowdownPostGameStats extends PostGameStats {
         addLoreField(teamLoreList, "Rounds Won", String.valueOf(team.getRoundsWon()), NamedTextColor.GREEN);
 
         int teamTotalKills = 0;
-        for (CBCPlayer player : team.players()) {
+        for (CBCPlayer player : team.getPlayers()) {
             teamTotalKills += player.getKills();
         }
 
         addLoreField(teamLoreList, "Total Kills", String.valueOf(teamTotalKills), NamedTextColor.GREEN);
 
-        List<ShowdownPlayer> teamPlayersList = new ArrayList<>(team.players());
+        List<ShowdownPlayer> teamPlayersList = new ArrayList<>(team.getPlayers());
 
         // Sort players by kills
-        List<ShowdownPlayer> teamPlayersByKills = new ArrayList<>(team.players());
+        List<ShowdownPlayer> teamPlayersByKills = new ArrayList<>(team.getPlayers());
         teamPlayersByKills.sort(Comparator.comparingInt(ShowdownPlayer::getKills).reversed());
 
-        List<ShowdownPlayer> teamPlayersByTimeAlive = new ArrayList<>(team.players());
+        List<ShowdownPlayer> teamPlayersByTimeAlive = new ArrayList<>(team.getPlayers());
         teamPlayersByTimeAlive.sort(Comparator.comparingInt(ShowdownPlayer::getPlayerSecondsAlive).reversed());
 
         // Add team most kills and team most time alive
@@ -236,11 +235,11 @@ public class ShowdownPostGameStats extends PostGameStats {
 
             teamLoreList.add(Component.text(" "));
             ShowdownPlayer mostKillsPlayer = teamPlayersByKills.get(0);
-            addLoreField(teamLoreList, "Most Kills", mostKillsPlayer.name()
+            addLoreField(teamLoreList, "Most Kills", mostKillsPlayer.getName()
                     + " (" + mostKillsPlayer.getKills() + ")", NamedTextColor.GREEN);
 
             ShowdownPlayer mostTimeAlivePlayer = teamPlayersByTimeAlive.get(0);
-            addLoreField(teamLoreList, "Most Time Alive", mostTimeAlivePlayer.name()
+            addLoreField(teamLoreList, "Most Time Alive", mostTimeAlivePlayer.getName()
                     + " (" + getTimeFormat(mostTimeAlivePlayer.getPlayerSecondsAlive()) + ")", NamedTextColor.GREEN);
         }
 
@@ -252,4 +251,3 @@ public class ShowdownPostGameStats extends PostGameStats {
 
     }
 }
-*/

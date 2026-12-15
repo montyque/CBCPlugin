@@ -1,9 +1,11 @@
 package neonique.cbcplugin_new.gamemodes.crossbowtag;
 
-import neonique.cbcplugin_new.combat.DeathCause;
-import neonique.cbcplugin_new.core.BaseTeamGameCommands;
-import neonique.cbcplugin_new.core.CBCTeam;
-import neonique.cbcplugin_new.core.CBCPlayer;
+import neonique.cbcplugin_new.enums.DeathCause;
+import neonique.cbcplugin_new.gamemodes._base.BaseTeamGameCommands;
+import neonique.cbcplugin_new.gamemodes._base.CBCTeam;
+import neonique.cbcplugin_new.managers.GameManager;
+import neonique.cbcplugin_new.managers.CombatManager;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -16,8 +18,8 @@ public class TagGameCommands extends BaseTeamGameCommands {
 
     private final TagGame game;
 
-    public TagGameCommands (TagGame game) {
-        super(game);
+    public TagGameCommands (GameManager gm, CombatManager wm, TagGame game) {
+        super(gm, wm, game);
         this.game = game;
     }
 
@@ -79,13 +81,13 @@ public class TagGameCommands extends BaseTeamGameCommands {
             return;
         }
 
-        List<TagPlayer> players = game.players();
+        List<TagPlayer> players = game.getPlayers();
         TagPlayer playerTargeted = null;
 
         // Try find player
         for (TagPlayer player : players) {
             // Check if name matches with second argument (non case sensitive)
-            if (player.name().equalsIgnoreCase(args[1])) {
+            if (player.getName().equalsIgnoreCase(args[1])) {
                 playerTargeted = player;
                 break;
             }
@@ -100,11 +102,11 @@ public class TagGameCommands extends BaseTeamGameCommands {
         String inGameState = args[2];
         if (inGameState.equalsIgnoreCase("true")) {
             // Set player's in game state to true
-            sendColorMessage(user, playerTargeted.name() + " is now set as In-Game.", NamedTextColor.GREEN);
+            sendColorMessage(user, playerTargeted.getName() + " is now set as In-Game.", NamedTextColor.GREEN);
             playerTargeted.setInGame(true);
         } else if (inGameState.equalsIgnoreCase("false")) {
             // Set player's in game state to true
-            sendColorMessage(user, playerTargeted.name() + " is now set as NOT In-Game.", NamedTextColor.GREEN);
+            sendColorMessage(user, playerTargeted.getName() + " is now set as NOT In-Game.", NamedTextColor.GREEN);
             playerTargeted.setInGame(false);
         }
         else {
@@ -121,7 +123,11 @@ public class TagGameCommands extends BaseTeamGameCommands {
 
         // Kill player if player is alive
         if (player.isAlive()) {
-            game.getCombatManager().playerDeath(player, DeathCause.COMMAND);
+            if (player.getLastPlayerHitBy() != null) {
+                combatManager.playerDeath(player, player.getLastPlayerHitBy(), DeathCause.COMMAND, false);
+            } else {
+                combatManager.playerDeath(player, null, DeathCause.COMMAND, false);
+            }
         }
 
         removePlayerFromTeam(player, false);
@@ -130,7 +136,7 @@ public class TagGameCommands extends BaseTeamGameCommands {
         if (player.isOnline()) {
             player.getPlayer().sendMessage(
                     Component.text("You have been added to ").color(NamedTextColor.GREEN).append(
-                            Component.text(team.name()).color(team.textColor())
+                            Component.text(team.getTeamName()).color(team.getColor())
                     ).append(
                             Component.text(" team!").color(NamedTextColor.GREEN)
                     ).decorate(TextDecoration.BOLD)
@@ -178,7 +184,7 @@ public class TagGameCommands extends BaseTeamGameCommands {
         CBCPlayer playerObj = findPlayerInGame(user, args[1]);
 
         if (playerObj == null) return;
-        String playerName = playerObj.name();
+        String playerName = playerObj.getName();
 
         if (playerObj.isAlive()) {
             sendColorMessage(user, playerName + " is currently alive! You can only use this command on dead players.", NamedTextColor.YELLOW);
@@ -189,7 +195,7 @@ public class TagGameCommands extends BaseTeamGameCommands {
             sendColorMessage(user, playerName + " does not have a TagPlayer object.", NamedTextColor.YELLOW);
             return;
         }
-        if (!(tagPlayer.team() instanceof TagTeam team)) {
+        if (!(tagPlayer.getTeam() instanceof TagTeam team)) {
             sendColorMessage(user, playerName + " does not have a TagTeam object.", NamedTextColor.YELLOW);
             return;
         }

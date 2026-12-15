@@ -1,6 +1,6 @@
 package neonique.cbcplugin_new.tasks.gamemodetasks;
 
-import neonique.cbcplugin_new.core.Game;
+import neonique.cbcplugin_new.gamemodes._base.Game;
 import org.bukkit.scheduler.BukkitRunnable;
 
 public class UpdateBossbarsTask extends BukkitRunnable {
@@ -19,7 +19,7 @@ public class UpdateBossbarsTask extends BukkitRunnable {
             return;
         }
 
-        // game.updateBossbarManager();
+        game.updateBossbarManager();
 
     }
 }

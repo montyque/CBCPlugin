@@ -1,11 +1,11 @@
 package neonique.cbcplugin_new.gamemodes.kmation;
 
 import neonique.cbcplugin_new.CBCPlugin;
-import neonique.cbcplugin_new.resourcepack.PlayerHeadType;
+import neonique.cbcplugin_new.enums.PlayerHeadType;
 import neonique.cbcplugin_new.gamemodes._base.GameSidebarManager;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.combat.CombatManager;
-import neonique.cbcplugin_new.scoreboard.ClientSidebar;
+import neonique.cbcplugin_new.managers.CombatManager;
+import neonique.cbcplugin_new.misc.ClientSidebar;
 import neonique.cbcplugin_new.resourcepack.ResourcePackManager;
 import neonique.cbcplugin_new.util.TextUtil;
 import net.kyori.adventure.text.Component;
@@ -88,8 +88,8 @@ public class KMationSidebarManager extends GameSidebarManager {
         else {
             nameColor = NamedTextColor.GREEN;
         }
-        String playerName = player.name();
-        playerComponent = playerComponent.append(player.nameComponent().color(nameColor));
+        String playerName = player.getName();
+        playerComponent = playerComponent.append(player.getNameComponent().color(nameColor));
 
         // Add space to make names even
         int playerNameMaxLength = 100;

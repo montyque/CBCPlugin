@@ -101,7 +101,7 @@ public class CBCScoreboardTeam {
             Player player = Bukkit.getPlayer(entityUUID);
             String entry = player != null ? player.getName() : entityUUID.toString();
             if (!team.hasEntry(entry)) {
-                team.addEntry(entry);
+                team.addEntry(entityUUID.toString());
             }
         }
 
@@ -195,10 +195,6 @@ public class CBCScoreboardTeam {
     public void setOption (Team.Option option, Team.OptionStatus status) {
         options.put(option, status);
         manager.syncTeam(this);
-    }
-
-    public void unregister () {
-        manager.unregisterTeam(this);
     }
 
 

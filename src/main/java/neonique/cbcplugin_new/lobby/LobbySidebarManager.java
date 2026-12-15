@@ -1,13 +1,13 @@
-/*package neonique.cbcplugin_new.lobby;
+package neonique.cbcplugin_new.lobby;
 
 import neonique.cbcplugin_new.cbcevents.CBCEventTeam;
-import neonique.cbcplugin_new.core.CBCGamemode;
-import neonique.cbcplugin_new.mechanics.GamemodeOptions;
+import neonique.cbcplugin_new.gamemodes.CBCGamemode;
+import neonique.cbcplugin_new.gameobjects.GamemodeOptions;
 import neonique.cbcplugin_new.cbcevents.CBCEventManager;
 import neonique.cbcplugin_new.scoreboard.CBCScoreboardManager;
 import neonique.cbcplugin_new.managers.GameManager;
 import neonique.cbcplugin_new.managers.GlobalKillsManager;
-import neonique.cbcplugin_new.scoreboard.ClientSidebar;
+import neonique.cbcplugin_new.misc.ClientSidebar;
 import neonique.cbcplugin_new.cbcevents.CBCEventPlayer;
 import neonique.cbcplugin_new.util.TextUtil;
 import net.kyori.adventure.text.Component;
@@ -80,8 +80,8 @@ public class LobbySidebarManager {
                     smallText(eventManager.getEventTagline() + " ").color(NamedTextColor.YELLOW)
             );
         }
-        ClientSidebar playerSidebar = new ClientSidebar(player, playerScoreboard, "lobbySidebar", true);
-        playerSidebar.setDisplayHeader(sidebarTitle);
+        ClientSidebar playerSidebar = new ClientSidebar(player, playerScoreboard, "lobbySidebar",
+                sidebarTitle, true);
         clientSidebars.put(player.getUniqueId(), playerSidebar);
 
         updateClientBoard(player);
@@ -135,7 +135,7 @@ public class LobbySidebarManager {
         } else {
             gamemodeComponent = normalText(TextUtil.getSpaceOfLength(8))
                     .append(smallText("MAP: ").color(NamedTextColor.YELLOW))
-                    .append(smallText(lobby.getMapSelected().name()).color(NamedTextColor.GREEN));
+                    .append(smallText(lobby.getMapSelected().getMapName()).color(NamedTextColor.GREEN));
         }
         displayToEveryone.add(gamemodeComponent);
 
@@ -161,7 +161,7 @@ public class LobbySidebarManager {
 
         CBCGamemode gamemode = eventManager.getGamemode(num);
         // Default icon
-        String gamemodeIcon = gamemode.getIcon(NamedTextColor.WHITE);
+        String gamemodeIcon = gamemode.getUnicodeIcon(NamedTextColor.WHITE);
 
         // Add triangle
         if (num == nextGameNum) {
@@ -188,7 +188,7 @@ public class LobbySidebarManager {
             }
 
             // Set game winner to icon
-            gamemodeIcon = gamemode.getIcon(gameWinnerColor);
+            gamemodeIcon = gamemode.getUnicodeIcon(gameWinnerColor);
 
         }
 
@@ -237,7 +237,7 @@ public class LobbySidebarManager {
         } else {
             gamemodeComponent = normalText(TextUtil.getSpaceOfLength(8))
                     .append(smallText("MAP: ").color(NamedTextColor.YELLOW))
-                    .append(smallText(lobby.getMapSelected().name()).color(NamedTextColor.GREEN));
+                    .append(smallText(lobby.getMapSelected().getMapName()).color(NamedTextColor.GREEN));
         }
 
         displayToEveryone.add(gamemodeComponent);
@@ -285,13 +285,13 @@ public class LobbySidebarManager {
         ArrayList<Component> clientStringList = new ArrayList<>(displayToEveryone);
 
         // Display current team
-        if (lobby.getPlayer(player) != null) {
-            LobbyPlayer lobbyPlayer = lobby.getPlayer(player);
+        if (lobby.getLobbyPlayer(player) != null) {
+            LobbyPlayer lobbyPlayer = lobby.getLobbyPlayer(player);
             if (lobbyPlayer.getAssignedTeam() != null) {
                 LobbyTeam playerTeam = lobbyPlayer.getAssignedTeam();
                 clientStringList.add(normalText(TextUtil.getSpaceOfLength(8))
                         .append(smallText("TEAM: ").color(NamedTextColor.YELLOW))
-                        .append(smallText("■ " + playerTeam.name()).color(playerTeam.textColor())));
+                        .append(smallText("■ " + playerTeam.getTeamName()).color(playerTeam.getColor())));
             } else {
                 if (lobbyPlayer.isSpectator()) {
                     clientStringList.add(normalText(TextUtil.getSpaceOfLength(8))
@@ -372,4 +372,3 @@ public class LobbySidebarManager {
         return active;
     }
 }
-*/

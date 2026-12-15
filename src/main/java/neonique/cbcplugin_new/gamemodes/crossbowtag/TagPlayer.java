@@ -1,8 +1,8 @@
 package neonique.cbcplugin_new.gamemodes.crossbowtag;
 
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.combat.CombatManager;
-import neonique.cbcplugin_new.core.CBCPlayer;
+import neonique.cbcplugin_new.managers.CombatManager;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -95,7 +95,7 @@ public class TagPlayer extends CBCPlayer {
         setTempImmune(60);
 
         // Teleport player back to tagger spawn
-        TagTeam tagTeam = game.getTypedTeam(team());
+        TagTeam tagTeam = game.getTypedTeam(getTeam());
         teleportPlayerToSpawn(tagTeam.getRandomTaggerSpawn(), game.getMap().getMapCentre());
 
         if (isTagger()) {
@@ -121,7 +121,7 @@ public class TagPlayer extends CBCPlayer {
             return deathMessage;
         }
 
-        NamedTextColor color = game.getTaggers().textColor();
+        NamedTextColor color = game.getTaggers().getColor();
         if (color == null) {
             color = NamedTextColor.WHITE;
         }
@@ -189,7 +189,7 @@ public class TagPlayer extends CBCPlayer {
 
     public boolean isTagger () {
         // Check if player is a tagger or not
-        return game.getTaggers() == team();
+        return game.getTaggers() == getTeam();
     }
 
     public void playerSurvivedSecond () {
@@ -202,9 +202,9 @@ public class TagPlayer extends CBCPlayer {
     public void playerSurviveScore () {
 
         // Give team score increase of one
-        if (team() == null) return;
+        if (getTeam() == null) return;
 
-        TagTeam tagTeam = game.getTypedTeam(team());
+        TagTeam tagTeam = game.getTypedTeam(getTeam());
         float multiplier = (float) game.getMaxScorePerSecond() / tagTeam.getInGamePlayers().size();
 
         tagTeam.playerSurvivalScore(1 * multiplier);
@@ -219,8 +219,8 @@ public class TagPlayer extends CBCPlayer {
         roundsSurvived++;
 
         // Give team score increase of one
-        if (team() == null) return;
-        TagTeam tagTeam = game.getTypedTeam(team());
+        if (getTeam() == null) return;
+        TagTeam tagTeam = game.getTypedTeam(getTeam());
 
         tagTeam.playerSurvivalScore(survivalBonus);
         pointsScored += survivalBonus;
@@ -266,8 +266,8 @@ public class TagPlayer extends CBCPlayer {
             taggerTeam.evaderKill();
             // Send message
             getGameManager().sendGlobalMessage(
-                    Component.text(name() + " has been eliminated by default, granting taggers " +
-                            taggerTeam.name() + " " + game.getCurrentEvaderKillValue() + " points.").color(taggerTeam.textColor())
+                    Component.text(getName() + " has been eliminated by default, granting taggers " +
+                            taggerTeam.getTeamName() + " " + game.getCurrentEvaderKillValue() + " points.").color(taggerTeam.getColor())
             );
         }
         alreadyEliminated = true;

@@ -1,8 +1,10 @@
 package neonique.cbcplugin_new.gamemodes.rendezvous;
 
+import neonique.cbcplugin_new.CBCPlugin;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.combat.CombatManager;
-import neonique.cbcplugin_new.core.CBCPlayer;
+import neonique.cbcplugin_new.managers.CombatManager;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
+import neonique.cbcplugin_new.tasks.weapontasks.RespawnTimerTask;
 import neonique.cbcplugin_new.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -51,7 +53,7 @@ public class RendezvousPlayer extends CBCPlayer {
     public void checkpointCapturingTitle (float progress) {
 
         if (!isAlive()) return;
-        if (team() == null) return;
+        if (getTeam() == null) return;
 
         String title = "CAPTURING CHECKPOINT";
 
@@ -70,7 +72,7 @@ public class RendezvousPlayer extends CBCPlayer {
             }
         }
 
-        Component progressComponent = smallText(coloredTitle.toString()).color(team().textColor())
+        Component progressComponent = smallText(coloredTitle.toString()).color(getTeam().getColor())
                 .append(smallText(whiteTitle.toString()).color(NamedTextColor.WHITE));
 
         getPlayer().showTitle(Title.title(blankComponent(), progressComponent,
@@ -89,7 +91,7 @@ public class RendezvousPlayer extends CBCPlayer {
 
         getGameManager().sendGlobalMessage(
                         Component.text("CHECKPOINT > ").decorate(TextDecoration.BOLD).color(NamedTextColor.WHITE)
-                        .append(nameComponent().decoration(TextDecoration.BOLD, TextDecoration.State.FALSE))
+                        .append(getNameComponent().decoration(TextDecoration.BOLD, TextDecoration.State.FALSE))
                         .append(Component.text(" has cleared a checkpoint!").color(NamedTextColor.WHITE)
                                 .decoration(TextDecoration.BOLD, TextDecoration.State.FALSE))
         );
@@ -100,7 +102,7 @@ public class RendezvousPlayer extends CBCPlayer {
         addGamePoints(CHECKPOINT_CAPTURE);
 
         // Show title to player
-        NamedTextColor color = team.textColor();
+        NamedTextColor color = team.getColor();
         Title title =  Title.title(
                 Component.text("Checkpoint cleared!").color(color).decorate(TextDecoration.BOLD),
                 Component.text("+1 Checkpoints").color(NamedTextColor.YELLOW).decorate(TextDecoration.BOLD).decorate(TextDecoration.ITALIC),
@@ -151,14 +153,14 @@ public class RendezvousPlayer extends CBCPlayer {
             if (isOnline()) {
                 getPlayer().sendMessage(
                         Component.text("Morale Boost given to ").color(NamedTextColor.GREEN).decorate(TextDecoration.ITALIC)
-                                .append(Component.text(teamRunner.name()).color(NamedTextColor.GREEN).decorate(TextDecoration.ITALIC))
+                                .append(Component.text(teamRunner.getName()).color(NamedTextColor.GREEN).decorate(TextDecoration.ITALIC))
                                 .append(Component.text("! (Teammate receives + 3.0 ❤)").color(NamedTextColor.GREEN).decorate(TextDecoration.ITALIC))
                 );
             }
 
             teamRunner.getPlayer().sendMessage(
                     Component.text("Morale Boost received from ").color(NamedTextColor.GREEN).decorate(TextDecoration.ITALIC)
-                            .append(Component.text(name()).color(NamedTextColor.GREEN).decorate(TextDecoration.ITALIC))
+                            .append(Component.text(getName()).color(NamedTextColor.GREEN).decorate(TextDecoration.ITALIC))
                             .append(Component.text("! ( + 3.0 ❤)").color(NamedTextColor.GREEN).decorate(TextDecoration.ITALIC))
             );
 
@@ -352,7 +354,7 @@ public class RendezvousPlayer extends CBCPlayer {
     public void playerAfterDeath (CBCPlayer playerKiller) {
 
         // The player will respawn, so we are overriding the old method
-        if (isOnline() && team() != null) {
+        if (isOnline() && getTeam() != null) {
 
             // Remove potion effects
             for (PotionEffect effect : getPlayer().getActivePotionEffects()) {

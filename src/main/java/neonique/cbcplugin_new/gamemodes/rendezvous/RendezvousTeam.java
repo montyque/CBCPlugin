@@ -1,11 +1,10 @@
 package neonique.cbcplugin_new.gamemodes.rendezvous;
 
 import neonique.cbcplugin_new.CBCPlugin;
-import neonique.cbcplugin_new.core.TeamLike;
-import neonique.cbcplugin_new.resourcepack.PlayerHeadType;
-import neonique.cbcplugin_new.core.CBCTeam;
+import neonique.cbcplugin_new.enums.PlayerHeadType;
+import neonique.cbcplugin_new.gamemodes._base.CBCTeam;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.core.CBCPlayer;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
 import neonique.cbcplugin_new.resourcepack.ResourcePackManager;
 import neonique.cbcplugin_new.util.StringUtil;
 import neonique.cbcplugin_new.util.TextUtil;
@@ -48,7 +47,7 @@ public class RendezvousTeam extends CBCTeam<RendezvousPlayer> {
     boolean outOfGame = false;
 
     // Team start spawns
-    private List<Location> spawns;
+    private Set<Location> spawns;
 
     // Placement
     int placement = 1;
@@ -64,8 +63,10 @@ public class RendezvousTeam extends CBCTeam<RendezvousPlayer> {
     // Queue show
     private Component footerQueueComponent;
 
-    public RendezvousTeam (RendezvousGame game, TeamLike originalTeam, String teamIdNum) {
-        super(originalTeam, teamIdNum);
+    public RendezvousTeam(RendezvousGame game, String teamId, String teamIdNum, String teamName, NamedTextColor teamColor,
+                   String prefix, ItemStack item, ItemStack glassHead) {
+        super(teamId, teamIdNum, teamName, teamColor, prefix, item, glassHead);
+
         this.game = game;
         this.score = game.getScoreStart();
 
@@ -85,11 +86,11 @@ public class RendezvousTeam extends CBCTeam<RendezvousPlayer> {
         }
 
         // Get players
-        List<RendezvousPlayer> players = new ArrayList<>(players());
+        List<RendezvousPlayer> players = new ArrayList<>(getPlayers());
 
         // Sort players by name
-        players.sort((p1, p2) -> p1.name().compareToIgnoreCase(p2.name()));
-        List<RendezvousPlayer> playersNotListed = new ArrayList<>(players());
+        players.sort((p1, p2) -> p1.getName().compareToIgnoreCase(p2.getName()));
+        List<RendezvousPlayer> playersNotListed = new ArrayList<>(getPlayers());
 
         // Go through each character in number order list
         for (String chr : numberOrder.split("")) {
@@ -122,7 +123,7 @@ public class RendezvousTeam extends CBCTeam<RendezvousPlayer> {
     }
 
     public void shuffleRunnerQueue () {
-        List<RendezvousPlayer> players = new ArrayList<>(players());
+        List<RendezvousPlayer> players = new ArrayList<>(getPlayers());
         Collections.shuffle(players);
         runnerQueue = players;
     }
@@ -201,7 +202,7 @@ public class RendezvousTeam extends CBCTeam<RendezvousPlayer> {
             footerQueueComponent = footerQueueComponent.append(playerHeadComponent);
         }
 
-        for (CBCPlayer player : players()) {
+        for (CBCPlayer player : getPlayers()) {
             if (!player.isOnline()) continue;
             player.getPlayer().sendPlayerListFooter(footerQueueComponent);
         }
@@ -243,7 +244,7 @@ public class RendezvousTeam extends CBCTeam<RendezvousPlayer> {
         }
 
         // Make the runner glow
-        for (RendezvousPlayer player : players()) {
+        for (RendezvousPlayer player : getPlayers()) {
             if (!player.isAlive()) continue;
             if (player.isPlayerRunner()) {
                 player.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, -1,
@@ -258,7 +259,7 @@ public class RendezvousTeam extends CBCTeam<RendezvousPlayer> {
 
     public void changeInRunner () {
 
-        for (RendezvousPlayer player : players()) {
+        for (RendezvousPlayer player : getPlayers()) {
 
             if (!player.isOnline()) break;
             Player playerEntity = player.getPlayer();
@@ -266,7 +267,7 @@ public class RendezvousTeam extends CBCTeam<RendezvousPlayer> {
             if (player.isPlayerRunner()) {
 
                 // Play title to the runner
-                Component titleComponent = Component.text("You're the runner!").color(textColor())
+                Component titleComponent = Component.text("You're the runner!").color(getColor())
                         .decorate(TextDecoration.BOLD);
 
                 Component subtitleComponent = Component.text("Run to the new checkpoint!").color(NamedTextColor.WHITE);
@@ -280,10 +281,10 @@ public class RendezvousTeam extends CBCTeam<RendezvousPlayer> {
             } else {
 
                 // Play title to all non runners
-                Component titleComponent = Component.text("Runner switch!").color(textColor())
+                Component titleComponent = Component.text("Runner switch!").color(getColor())
                         .decorate(TextDecoration.BOLD);
                 Component subtitleComponent = Component.text("New runner is ").color(NamedTextColor.WHITE)
-                        .append(runner.nameComponent());
+                        .append(runner.getNameComponent());
                 Title title = Title.title(titleComponent, subtitleComponent, Title.Times.times(
                         Duration.ofMillis(250), Duration.ofMillis(2000), Duration.ofMillis(250)
                 ));
@@ -295,10 +296,10 @@ public class RendezvousTeam extends CBCTeam<RendezvousPlayer> {
         // Send message
         gameManager.sendGlobalMessage(
                 Component.text("RUNNER SWAP > ").decorate(TextDecoration.BOLD).color(NamedTextColor.WHITE)
-                        .append(runner.nameComponent().decoration(TextDecoration.BOLD, TextDecoration.State.FALSE))
+                        .append(runner.getNameComponent().decoration(TextDecoration.BOLD, TextDecoration.State.FALSE))
                         .append(Component.text(" is the new runner for ").color(NamedTextColor.WHITE)
                                 .decoration(TextDecoration.BOLD, TextDecoration.State.FALSE))
-                        .append(Component.text(name()).color(textColor())
+                        .append(Component.text(getTeamName()).color(getColor())
                                 .decoration(TextDecoration.BOLD, TextDecoration.State.FALSE))
                         .append(Component.text("!").color(NamedTextColor.WHITE)
                                 .decoration(TextDecoration.BOLD, TextDecoration.State.FALSE))
@@ -462,7 +463,7 @@ public class RendezvousTeam extends CBCTeam<RendezvousPlayer> {
         score--;
         checkpointsCleared++;
 
-        gameManager.playSound(targetCheckpoint.clone().add(0, 1.5, 0), Sound.BLOCK_BEACON_ACTIVATE, 4, 2);
+        targetCheckpoint.playSoundOnCheckpointClear();
 
         // Remove snowball from checkpoint
         targetCheckpoint.removeGlowingMarker(this);
@@ -490,12 +491,12 @@ public class RendezvousTeam extends CBCTeam<RendezvousPlayer> {
 
         outOfGame = true;
 
-        Component titleComponent = Component.text(StringUtil.getPlacementString(place).toUpperCase() + " PLACE").decorate(TextDecoration.BOLD).color(textColor());
+        Component titleComponent = Component.text(StringUtil.getPlacementString(place).toUpperCase() + " PLACE").decorate(TextDecoration.BOLD).color(getColor());
         Component subtitleComponent = Component.text("You've earned your spot!");
 
         Title title = Title.title(titleComponent, subtitleComponent, TextUtil.titleTimes(0, 3000, 700));
 
-        for (RendezvousPlayer player : players()) {
+        for (RendezvousPlayer player : getPlayers()) {
             // Kill player if still alive
             if (player.isAlive()) {
                 // Set player unalive
@@ -541,11 +542,11 @@ public class RendezvousTeam extends CBCTeam<RendezvousPlayer> {
         return runner;
     }
 
-    public void setSpawns (Collection<Location> spawns) {
-        spawns = List.copyOf(spawns);
+    public void setSpawns(Set<Location> spawns) {
+        this.spawns = spawns;
     }
 
-    public List<Location> getSpawns() {
+    public Set<Location> getSpawns() {
         return spawns;
     }
 
@@ -622,7 +623,7 @@ public class RendezvousTeam extends CBCTeam<RendezvousPlayer> {
         if (next == runner) return;
 
         // Display warning to next runner
-        Component warningComponent = smallText("YOU'RE THE NEXT RUNNER!").color(textColor());
+        Component warningComponent = smallText("YOU'RE THE NEXT RUNNER!").color(getColor());
         next.getPlayer().showTitle(Title.title(blankComponent(), warningComponent,titleTimes(0, 1500, 0)));
 
     }
@@ -655,7 +656,7 @@ public class RendezvousTeam extends CBCTeam<RendezvousPlayer> {
 
             // Change runner to player
             setRunnerNextPlayerInQueue();
-            for (CBCPlayer plr : onlinePlayers()) {
+            for (CBCPlayer plr : getOnlinePlayers()) {
                 plr.getPlayer().sendMessage(
                         Component.text("This team had no runner, so you were automatically assigned to be the runner.").color(NamedTextColor.YELLOW)
                 );
@@ -683,7 +684,7 @@ public class RendezvousTeam extends CBCTeam<RendezvousPlayer> {
             setRunnerNextPlayerInQueue();
 
             // Send message to team
-            for (CBCPlayer plr : onlinePlayers()) {
+            for (CBCPlayer plr : getOnlinePlayers()) {
                 plr.getPlayer().sendMessage(
                         Component.text("Your current runner was removed from your team, so your team's runner has switched.").color(NamedTextColor.YELLOW)
                 );

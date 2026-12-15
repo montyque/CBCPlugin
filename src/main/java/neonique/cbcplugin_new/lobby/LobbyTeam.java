@@ -1,45 +1,101 @@
 package neonique.cbcplugin_new.lobby;
 
-import neonique.cbcplugin_new.core.PlayerLike;
-import neonique.cbcplugin_new.core.TeamColor;
-import neonique.cbcplugin_new.core.TeamLike;
+import neonique.cbcplugin_new.managers.GameManager;
 import neonique.cbcplugin_new.scoreboard.CBCScoreboardManager;
 import neonique.cbcplugin_new.scoreboard.CBCScoreboardTeam;
 import net.kyori.adventure.text.Component;
-
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Material;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import java.util.*;
 
 // This class is used for storing the players in a team in the lobby
-public class LobbyTeam implements TeamLike {
+public class LobbyTeam {
+
+    private final GameManager gameManager;
+    private final Lobby lobby;
 
     // Team information
     private final String teamIdNum;
-    private final String id;
-    private final String name;
+    private final String teamId;
+    private final String teamName;
     private final String prefix;
-    private final TeamColor teamColor;
+    private final Material glassHead;
+    private final NamedTextColor color;
+    private final int colorNumber;
 
-    private CBCScoreboardTeam scoreboardTeam;
-    private final Map<UUID, LobbyPlayer> playersInTeam = new HashMap<>();
+    private final CBCScoreboardTeam scoreboardTeam;
 
-    public LobbyTeam(String teamIdNum, String id, String name, String prefix, TeamColor teamColor) {
+    private final HashMap<UUID, LobbyPlayer> playersInTeam = new HashMap<>();
+
+    public LobbyTeam(GameManager gameManager, Lobby lobby, String teamIdNum, String teamId, String teamName, String prefix,
+                     Material glassHead, NamedTextColor color) {
+
+        this.gameManager = gameManager;
+        this.lobby = lobby;
 
         this.teamIdNum = teamIdNum;
-        this.id = id;
-        this.name = name;
+        this.teamId = teamId;
+        this.teamName = teamName;
         this.prefix = prefix;
-        this.teamColor = teamColor;
+        this.color = color;
+        this.glassHead = glassHead;
+
+        scoreboardTeam = registerTeam();
+
+        if (color == NamedTextColor.RED) colorNumber = 0;
+        else if (color == NamedTextColor.BLUE) colorNumber = 1;
+        else if (color == NamedTextColor.GREEN) colorNumber = 2;
+        else if (color == NamedTextColor.YELLOW) colorNumber = 3;
+        else if (color == NamedTextColor.AQUA) colorNumber = 4;
+        else if (color == NamedTextColor.GOLD) colorNumber = 5;
+        else if (color == NamedTextColor.LIGHT_PURPLE) colorNumber = 6;
+        else if (color == NamedTextColor.DARK_PURPLE) colorNumber = 7;
+        else colorNumber = 9;
 
     }
 
-    public void registerTeam (CBCScoreboardManager scoreboardManager) {
-        scoreboardTeam = scoreboardManager.registerNewTeam(teamIdNum + id + "Lobby");
-        scoreboardTeam.setFriendlyFireEnabled(true);
-        scoreboardTeam.setPrefix(Component.text(" ■ ").color(textColor()));
+    public CBCScoreboardTeam registerTeam () {
+
+        CBCScoreboardManager scoreboardManager = gameManager.getCbcScoreboardManager();
+        CBCScoreboardTeam team = scoreboardManager.registerNewTeam(teamIdNum + teamId + "Lobby");
+        team.setFriendlyFireEnabled(true);
+        team.setPrefix(Component.text(" ■ ").color(color));
+        return team;
+
     }
 
-    public void removeTeam() {
-        scoreboardTeam.unregister();
+    public ItemStack getItem() {
+        ItemStack item = new ItemStack(Material.WHITE_DYE);
+        ItemMeta itemMeta = item.getItemMeta();
+
+        // Set item title
+        Component itemTitle = Component.text(teamName).color(color)
+                .decorate(TextDecoration.BOLD).decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE);
+        itemMeta.displayName(itemTitle);
+        List<Component> loreList = new ArrayList<>();
+        itemMeta.lore(loreList);
+
+        itemMeta.setCustomModelData(colorNumber + 1);
+
+        item.setItemMeta(itemMeta);
+        return item;
+    }
+
+    public ItemStack getGlassHead() {
+        ItemStack item = new ItemStack(glassHead);
+        ItemMeta itemMeta = item.getItemMeta();
+        // Set item title
+        Component itemTitle = Component.text(teamName + " Glass Head").color(color)
+                .decorate(TextDecoration.BOLD).decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE);
+        itemMeta.displayName(itemTitle);
+        itemMeta.addEnchant(Enchantment.BINDING_CURSE, 1, false);
+        item.setItemMeta(itemMeta);
+        return item;
     }
 
     public void addPlayer(LobbyPlayer player) {
@@ -48,8 +104,24 @@ public class LobbyTeam implements TeamLike {
         player.playerJoinTeam(this);
     }
 
+    public Collection<LobbyPlayer> getPlayers() {
+        return playersInTeam.values();
+    }
+
+    public Set<LobbyPlayer> getOnlinePlayers() {
+        Set<LobbyPlayer> onlinePlayers = new HashSet<>();
+        for (LobbyPlayer player : playersInTeam.values()) {
+            if (player.isOnline()) onlinePlayers.add(player);
+        }
+        return onlinePlayers;
+    }
+
     public boolean isPlayerInTeam(LobbyPlayer player) {
         return playersInTeam.containsValue(player);
+    }
+
+    public boolean isPlayerEntityInTeam(Player player) {
+        return playersInTeam.containsKey(player.getUniqueId());
     }
 
     public void removePlayer(LobbyPlayer player) {
@@ -59,24 +131,28 @@ public class LobbyTeam implements TeamLike {
         player.playerLeaveTeam();
     }
 
-    public String id () {
-        return id;
+    public void removeTeam() {
+        gameManager.getCbcScoreboardManager().unregisterTeam(scoreboardTeam);
     }
 
-    public String name () {
-        return name;
+    public String getTeamId() {
+        return teamId;
     }
 
-    public TeamColor teamColor () {
-        return teamColor;
+    public String getTeamName() {
+        return teamName;
     }
 
-    public String prefix () {
+    public String getPrefix() {
         return prefix;
     }
 
-    public Collection<? extends PlayerLike> players () {
-        return playersInTeam.values();
+    public NamedTextColor getColor() {
+        return color;
+    }
+
+    public int getColorNumber() {
+        return colorNumber;
     }
 
 }

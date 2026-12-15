@@ -1,7 +1,7 @@
 package neonique.cbcplugin_new.gamemodes.throwdown;
 
 import neonique.cbcplugin_new.managers.GameBossBarManager;
-import neonique.cbcplugin_new.core.CBCPlayer;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.attribute.Attribute;
@@ -36,7 +36,7 @@ public class ThrowdownBossbarManager extends GameBossBarManager {
         if (game.getRoundWinner() != null) {
             // Round has ended, show round winner
             ThrowdownPlayer roundWinner = game.getRoundWinner();
-            roundInfo = roundInfo.append(smallText(" \uE000 " + roundWinner.name() + " WIN").color(NamedTextColor.GREEN));
+            roundInfo = roundInfo.append(smallText(" \uE000 " + roundWinner.getName() + " WIN").color(NamedTextColor.GREEN));
         }
         else {
             if (game.isSuddenDeath()) {
@@ -66,7 +66,7 @@ public class ThrowdownBossbarManager extends GameBossBarManager {
         String playerSeparator = "\uF823";
 
         // Teams
-        Collection<ThrowdownPlayer> players = game.players();
+        Collection<ThrowdownPlayer> players = game.getPlayers();
 
         // Update player display
         int i = 0;

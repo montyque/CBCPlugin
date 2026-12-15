@@ -1,9 +1,9 @@
 package neonique.cbcplugin_new.gamemodes.crossbowtag;
 
-import neonique.cbcplugin_new.core.CBCTeam;
-import neonique.cbcplugin_new.core.TeamLike;
+import neonique.cbcplugin_new.gamemodes._base.CBCTeam;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
-
+import org.bukkit.inventory.ItemStack;
 import java.util.*;
 
 public class TagTeam extends CBCTeam<TagPlayer> {
@@ -11,8 +11,8 @@ public class TagTeam extends CBCTeam<TagPlayer> {
     private final TagGame game;
 
     // Team start spawns
-    private Collection<Location> evaderSpawns;
-    private Collection<Location> taggerSpawns;
+    private Set<Location> evaderSpawns;
+    private Set<Location> taggerSpawns;
 
     // Scores
     private float score = 0;
@@ -25,27 +25,39 @@ public class TagTeam extends CBCTeam<TagPlayer> {
     private float evaderPoints = 0;
     private float taggerPoints = 0;
 
-    public TagTeam (TagGame game, TeamLike originalTeam, String teamIdNum) {
-        super(originalTeam, teamIdNum);
+    public TagTeam (TagGame game, String teamId, String teamIdNum, String teamName, NamedTextColor teamColor,
+                          String prefix, ItemStack item, ItemStack glassHead) {
+        super(teamId, teamIdNum, teamName, teamColor, prefix, item, glassHead);
+
         this.game = game;
+
     }
 
-    public void setupRound (List<Location> spawns) {
+    public void setupRound () {
 
-        List<Location> teamSpawnList = new ArrayList<>(spawns);
+        // Teleport players
+        List<Location> teamSpawnList;
+
+        // Change the team's spawns depending on if they are the tagger or not
+        if (isTeamTaggers()) {
+            teamSpawnList = new ArrayList<>(taggerSpawns);
+        } else {
+            teamSpawnList = new ArrayList<>(evaderSpawns);
+        }
+
         Collections.shuffle(teamSpawnList);
 
         int playerinc = 0; // Increments every time we teleport a player
-        for (TagPlayer player : players()) {
+        for (TagPlayer player : getPlayers()) {
 
             player.setEliminated(false);
 
             if (!player.isOnline()) continue;
 
             player.playerSetupRound();
+            // Spawns players in different spawnpoints - reason playerinc is used
             player.teleportPlayerToSpawn(teamSpawnList.get(playerinc % teamSpawnList.size()), game.getMap().getMapCentre());
             playerinc++;
-
         }
     }
 
@@ -53,11 +65,11 @@ public class TagTeam extends CBCTeam<TagPlayer> {
         return game.getTaggers() == this;
     }
 
-    public void setEvaderSpawns(Collection<Location> evaderSpawns) {
+    public void setEvaderSpawns(Set<Location> evaderSpawns) {
         this.evaderSpawns = evaderSpawns;
     }
 
-    public void setTaggerSpawns(Collection<Location> taggerSpawns) {
+    public void setTaggerSpawns(Set<Location> taggerSpawns) {
         this.taggerSpawns = taggerSpawns;
     }
 
@@ -126,7 +138,7 @@ public class TagTeam extends CBCTeam<TagPlayer> {
 
     public Set<TagPlayer> getInGamePlayers() {
         Set<TagPlayer> inGamePlayers = new HashSet<>();
-        for (TagPlayer player : players()) {
+        for (TagPlayer player : getPlayers()) {
             player.setEliminated(false);
             if (player.isInGame()) {
                 inGamePlayers.add(player);

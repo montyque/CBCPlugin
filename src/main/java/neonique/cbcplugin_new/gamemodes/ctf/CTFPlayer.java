@@ -1,8 +1,8 @@
 package neonique.cbcplugin_new.gamemodes.ctf;
 
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.combat.CombatManager;
-import neonique.cbcplugin_new.core.CBCPlayer;
+import neonique.cbcplugin_new.managers.CombatManager;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -71,21 +71,21 @@ public class CTFPlayer extends CBCPlayer {
         getInventory().setHelmetOverride(flagTeam.getBannerItem());
 
         // Add flag
-        List<Component> suffixes = new ArrayList<>(Collections.singletonList(Component.text("⚑ ").color(flagTeam.textColor())));
+        List<Component> suffixes = new ArrayList<>(Collections.singletonList(Component.text("⚑ ").color(flagTeam.getColor())));
         setPlayerListSuffixes(suffixes);
 
         // Send message
         getGameManager().sendGlobalMessage(
                 Component.newline().append(Component.text("FLAG PICKED UP > ").color(NamedTextColor.WHITE).decorate(TextDecoration.BOLD))
-                        .append(nameComponent())
+                        .append(getNameComponent())
                         .append(Component.text(" has picked up the ").color(NamedTextColor.WHITE))
-                        .append(Component.text("⚑ " + teamWithFlagPickedUp.name() + " Flag").color(teamWithFlagPickedUp.textColor()).decorate(TextDecoration.BOLD))
+                        .append(Component.text("⚑ " + teamWithFlagPickedUp.getTeamName() + " Flag").color(teamWithFlagPickedUp.getColor()).decorate(TextDecoration.BOLD))
                         .append(Component.text(".").color(NamedTextColor.WHITE)).append(Component.newline())
         );
 
         // Display title
         Title title = Title.title(
-                Component.text("⚑ Picked up " + flagTeam.name() + " Flag!").color(flagTeam.textColor()).decorate(TextDecoration.BOLD),
+                Component.text("⚑ Picked up " + flagTeam.getTeamName() + " Flag!").color(flagTeam.getColor()).decorate(TextDecoration.BOLD),
                 Component.text("Run back to your flag to capture it!").color(NamedTextColor.WHITE),
                 Title.Times.times(Duration.ofMillis(150), Duration.ofMillis(1000), Duration.ofMillis(150))
         );
@@ -105,14 +105,14 @@ public class CTFPlayer extends CBCPlayer {
         getGameManager().playSound(getPlayer().getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 17, 1);
 
         Component flagCaptureComponent = Component.newline().append(Component.text("FLAG CAPTURED > ").color(NamedTextColor.WHITE).decorate(TextDecoration.BOLD))
-                .append(nameComponent())
+                .append(getNameComponent())
                 .append(Component.text(" has captured the ").color(NamedTextColor.WHITE))
-                .append(Component.text("⚑ " + teamCaptured.name() + " Flag").color(teamCaptured.textColor()).decorate(TextDecoration.BOLD))
+                .append(Component.text("⚑ " + teamCaptured.getTeamName() + " Flag").color(teamCaptured.getColor()).decorate(TextDecoration.BOLD))
                 .append(Component.text("!").color(NamedTextColor.WHITE));
 
         // Display title
         Title title = Title.title(
-                Component.text("⚑ Captured " + teamCaptured.name() + " Flag!").color(teamCaptured.textColor()).decorate(TextDecoration.BOLD),
+                Component.text("⚑ Captured " + teamCaptured.getTeamName() + " Flag!").color(teamCaptured.getColor()).decorate(TextDecoration.BOLD),
                 Component.text("+1 Flags Captured").color(NamedTextColor.YELLOW).decorate(TextDecoration.BOLD).decorate(TextDecoration.ITALIC),
                 Title.Times.times(Duration.ofMillis(150), Duration.ofMillis(500), Duration.ofMillis(150))
         );
@@ -121,7 +121,7 @@ public class CTFPlayer extends CBCPlayer {
         // Send message
         if (teamCaptured.getFlagsLeft() == 1) {
             getGameManager().sendGlobalMessage(
-                    flagCaptureComponent.append(Component.text( " " + teamCaptured.name() + " Team").color(teamCaptured.textColor()).decorate(TextDecoration.BOLD))
+                    flagCaptureComponent.append(Component.text( " " + teamCaptured.getTeamName() + " Team").color(teamCaptured.getColor()).decorate(TextDecoration.BOLD))
                             .append(Component.text(" will no longer respawn!").color(NamedTextColor.WHITE))
                             .append(Component.newline())
             );
@@ -157,9 +157,9 @@ public class CTFPlayer extends CBCPlayer {
 
         getGameManager().sendGlobalMessage(
                 Component.text("FLAG DROPPED > ").color(NamedTextColor.WHITE).decorate(TextDecoration.BOLD)
-                        .append(nameComponent())
+                        .append(getNameComponent())
                         .append(Component.text(" dropped the ").color(NamedTextColor.WHITE))
-                        .append(Component.text("⚑ " + flagDropped.name() + " Flag").color(flagDropped.textColor()).decorate(TextDecoration.BOLD))
+                        .append(Component.text("⚑ " + flagDropped.getTeamName() + " Flag").color(flagDropped.getColor()).decorate(TextDecoration.BOLD))
                         .append(Component.text("!").color(NamedTextColor.WHITE))
         );
 
@@ -191,7 +191,7 @@ public class CTFPlayer extends CBCPlayer {
         if (teamWithFlagPickedUp != null) {
             // Give a defensive kill to the player if they are on the team
             if (ctfPlayerKiller != null) {
-                if (ctfPlayerKiller.team() == teamWithFlagPickedUp) {
+                if (ctfPlayerKiller.getTeam() == teamWithFlagPickedUp) {
                     defensiveKillGive = true;
                     // Give extra points for killing flag holder
                     playerKiller.addGamePoints(FLAGHOLDER_KILL_PTS);
@@ -206,7 +206,7 @@ public class CTFPlayer extends CBCPlayer {
         if (isOnline()) {
             // Respawn player if their team is still able to respawn
             if (team.canRespawn()) {
-                int timeToRespawn = game.getRespawnTime(team.onlinePlayers().size());
+                int timeToRespawn = game.getRespawnTime(team.getOnlinePlayers().size());
                 setRespawnTicks(timeToRespawn * 20);
             }
         }
@@ -251,18 +251,18 @@ public class CTFPlayer extends CBCPlayer {
 
         // Morale boosts
         // Check if teammate is currently holding a flag
-        for (CTFPlayer teammate : game.getPlayerTeam(this).players()) {
+        for (CTFPlayer teammate : game.getPlayerTeam(this).getPlayers()) {
 
             if (teammate == this) continue;
             if (!teammate.isAlive()) continue;
-            if (teammate.getFlagHeld() != ctfPlayerKilled.team()) continue;
+            if (teammate.getFlagHeld() != ctfPlayerKilled.getTeam()) continue;
 
             teammate.addHealing(4);
 
             if (isOnline()) {
                 getPlayer().sendMessage(
                         Component.text("Morale Boost given to ").color(NamedTextColor.GREEN).decorate(TextDecoration.ITALIC)
-                                .append(Component.text(teammate.name()).color(NamedTextColor.GREEN).decorate(TextDecoration.ITALIC))
+                                .append(Component.text(teammate.getName()).color(NamedTextColor.GREEN).decorate(TextDecoration.ITALIC))
                                 .append(Component.text("! (Teammate receives +2 ❤)").color(NamedTextColor.GREEN).decorate(TextDecoration.ITALIC))
                 );
             }
@@ -270,7 +270,7 @@ public class CTFPlayer extends CBCPlayer {
             moraleBoostsGiven++;
             teammate.getPlayer().sendMessage(
                     Component.text("Morale Boost received from ").color(NamedTextColor.GREEN).decorate(TextDecoration.ITALIC)
-                            .append(Component.text(name()).color(NamedTextColor.GREEN).decorate(TextDecoration.ITALIC))
+                            .append(Component.text(getName()).color(NamedTextColor.GREEN).decorate(TextDecoration.ITALIC))
                             .append(Component.text("! ( +2 ❤)").color(NamedTextColor.GREEN).decorate(TextDecoration.ITALIC))
             );
 
@@ -291,7 +291,7 @@ public class CTFPlayer extends CBCPlayer {
         // Send message
         getGameManager().sendGlobalMessage(
                 Component.text("PLAYER ELIMINATION > ").color(NamedTextColor.WHITE).decorate(TextDecoration.BOLD)
-                        .append(nameComponent())
+                        .append(getNameComponent())
                         .append(Component.text(" has been eliminated!").color(NamedTextColor.WHITE))
         );
 
@@ -304,8 +304,8 @@ public class CTFPlayer extends CBCPlayer {
     public void playerSpawn() {
 
         if (!isOnline()) return;
-        if (team() == null) return;
-        if (!(team() instanceof CTFTeam team)) return;
+        if (getTeam() == null) return;
+        if (!(getTeam() instanceof CTFTeam team)) return;
 
         teleportPlayerToSpawn(team.getPlayerSpawn(), game.getMap().getMapCentre());
         playerSetup();
@@ -361,7 +361,7 @@ public class CTFPlayer extends CBCPlayer {
 
         CTFTeam team = game.getPlayerTeam(this);
 
-        Set<Player> glowingPlayers = team.players().stream()
+        Set<Player> glowingPlayers = team.getPlayers().stream()
                 .filter(CTFPlayer::isAlive)
                 .filter(p -> p != this)
                 .map(CBCPlayer::getPlayer)

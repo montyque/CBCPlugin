@@ -1,8 +1,6 @@
 package neonique.cbcplugin_new.gamemodes._base;
 
-import neonique.cbcplugin_new.core.CBCTeam;
-import neonique.cbcplugin_new.core.Game;
-import neonique.cbcplugin_new.core.CBCPlayer;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -83,7 +81,7 @@ public abstract class PostGameStats {
                 }
 
                 // Get players from team and sort them
-                List<CBCPlayer> teamPlayers = new ArrayList<>(team.players());
+                List<CBCPlayer> teamPlayers = new ArrayList<>(team.getPlayers());
                 teamPlayers = sortPlayers(teamPlayers);
 
                 // Go through each player and place them in the inventory list
@@ -156,7 +154,7 @@ public abstract class PostGameStats {
     }
 
     public Component createPlayerNameComponent(CBCPlayer player) {
-        return player.nameComponent();
+        return player.getNameComponent();
     }
 
     public String getTimeFormat(int timeInSeconds) {
@@ -253,7 +251,7 @@ public abstract class PostGameStats {
         int i = 0;
 
         for (CBCPlayer player : list) {
-            component = component.append(player.nameComponent());
+            component = component.append(player.getNameComponent());
             if (listSize - 1 > i) {
                 component = component.append(Component.text(", ").color(NamedTextColor.WHITE));
             }
@@ -268,7 +266,7 @@ public abstract class PostGameStats {
 
         List<String> names = new ArrayList<>();
         for (CBCPlayer player : list) {
-            names.add(player.name());
+            names.add(player.getName());
         }
 
         return String.join(", ", names);

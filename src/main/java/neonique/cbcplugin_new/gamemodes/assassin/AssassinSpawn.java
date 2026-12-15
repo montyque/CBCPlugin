@@ -1,33 +1,36 @@
 package neonique.cbcplugin_new.gamemodes.assassin;
 
-import neonique.cbcplugin_new.core.CBCPlayer;
+import neonique.cbcplugin_new.managers.GameManager;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 
 public class AssassinSpawn extends Location {
 
-    private final AssassinGame game;
+    private final GameManager gameManager;
 
     private final boolean ignoreY;
-    private final double enemyRadius;
+    private final int enemyRadius;
 
-    public AssassinSpawn (AssassinGame game, World world, Vector vector, double enemyRadius, boolean ignoreY) {
-
+    public AssassinSpawn(World world, Vector vector, GameManager gameManager, int enemyRadius, boolean ignoreY) {
         super(world, vector.getX(), vector.getY(), vector.getZ());
-        this.game = game;
+        this.gameManager = gameManager;
         this.enemyRadius = enemyRadius;
         this.ignoreY = ignoreY;
-
     }
 
     public boolean isEnemyNearbySpawn(CBCPlayer ownPlayer)  {
-        return game.players().stream()
-                .filter(CBCPlayer::isOnline)
-                .filter(CBCPlayer::isAlive)
-                .filter(p -> !p.isAlly(ownPlayer))
-                .anyMatch(p -> calculateDistance(p.getPlayer().getLocation()) <= enemyRadius);
 
+        for (Player player : getNearbyPlayers(enemyRadius)) {
+            if (!this.gameManager.hasPlayer(player)) continue;
+            CBCPlayer cbcplayer = this.gameManager.getPlayer(player);
+            if (!cbcplayer.isAlive()) continue;
+            if (ownPlayer.isAlly(cbcplayer)) continue;
+            return true;
+        }
+        return false;
     }
 
     public double calculateDistance(Location location) {

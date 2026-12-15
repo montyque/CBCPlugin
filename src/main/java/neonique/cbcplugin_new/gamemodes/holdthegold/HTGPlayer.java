@@ -2,9 +2,10 @@ package neonique.cbcplugin_new.gamemodes.holdthegold;
 
 import neonique.cbcplugin_new.CBCPlugin;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.combat.CombatManager;
-import neonique.cbcplugin_new.core.CBCPlayer;
-import neonique.cbcplugin_new.combat.tasks.TempImmunityTask;
+import neonique.cbcplugin_new.managers.CombatManager;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
+import neonique.cbcplugin_new.tasks.weapontasks.RespawnTimerTask;
+import neonique.cbcplugin_new.tasks.weapontasks.TempImmunityTask;
 import neonique.cbcplugin_new.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -47,8 +48,18 @@ public class HTGPlayer extends CBCPlayer {
         this.game = game;
     }
 
-    public void updateLastValidPosition() {
-        lastValidPosition = getPlayer().getLocation();
+    public void setLastValidPosition() {
+        if (isOnline() && isAlive()) {
+            Location nPlayerLoc = getPlayer().getLocation().clone();
+            Location playerLoc = getPlayer().getLocation().clone();
+            for (int y = playerLoc.getBlockY(); y > game.getGameManager().combatManager.getVoidPlane(); y--) {
+                playerLoc.setY(y);
+                if (playerLoc.getBlock().isSolid()) {
+                    lastValidPosition = new Location(nPlayerLoc.getWorld(), nPlayerLoc.getBlockX(), nPlayerLoc.getBlockY(), nPlayerLoc.getBlockZ());
+                    break;
+                }
+            }
+        }
     }
 
     public Location getLastValidPosition() {
@@ -62,7 +73,7 @@ public class HTGPlayer extends CBCPlayer {
 
         // Check if player killed someone while their teammate has the gold
         if (game.getGoldHolder() != null) {
-            if (game.getGoldHolder().team() == team()) {
+            if (game.getGoldHolder().getTeam() == getTeam()) {
                 if (game.getGoldHolder() == this) {
                     killPts += KILL_WITH_GOLD_PTS;
                 } else {
@@ -89,9 +100,9 @@ public class HTGPlayer extends CBCPlayer {
         }
 
         // The player will respawn, so we are overriding the old method
-        if (isOnline() && team() != null) {
+        if (isOnline() && getTeam() != null) {
             clearEffects();
-            if (!((HTGTeam) team()).isOutOfGame()) {
+            if (!((HTGTeam) getTeam()).isOutOfGame()) {
                 setRespawnTicks(80);
             }
         }
@@ -154,7 +165,7 @@ public class HTGPlayer extends CBCPlayer {
         if (!isOnline()) return;
         Player playerEntity = getPlayer();
 
-        HTGTeam team = (HTGTeam) team();
+        HTGTeam team = (HTGTeam) getTeam();
         this.timesPickedUp++;
         team.incrementTimesPickedUp();
 
@@ -187,7 +198,7 @@ public class HTGPlayer extends CBCPlayer {
         playerEntity.showTitle(title);
 
         // Update position
-        updateLastValidPosition();
+        setLastValidPosition();
     }
 
     public void dropGold() {
@@ -208,7 +219,7 @@ public class HTGPlayer extends CBCPlayer {
         pointsScored++;
 
         int goldPts = GOLD_SCORE_PTS;
-        if (team() != null) {
+        if (getTeam() != null) {
             if (team.getScore() <= 7) {
                 goldPts += GOLD_SCORE_WITHIN_7_PTS;
             }

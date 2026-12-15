@@ -1,9 +1,8 @@
 package neonique.cbcplugin_new.gamemodes.crossbowtag;
 
-import neonique.cbcplugin_new.mapconfig.CBCMap;
+import neonique.cbcplugin_new.gamemodes._base.CBCMap;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.combat.CombatManager;
-import neonique.cbcplugin_new.util.VectorUtil;
+import neonique.cbcplugin_new.managers.CombatManager;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -23,13 +22,13 @@ public class TagMap extends CBCMap {
 
     // Evader spawns
     private final boolean randomEvaderSpawns;
-    private List<List<Vector>> evaderSpawns;
-    private Map<String, List<Vector>> teamEvaderSpawns;
+    private Set<Set<Vector>> evaderSpawns;
+    private HashMap<String, Set<Vector>> teamEvaderSpawns;
 
     // Tagger spawns
     private final boolean equalTaggerSpawns;
-    private List<Vector> taggerSpawns;
-    private Map<String, List<Vector>> teamTaggerSpawns;
+    private Set<Vector> taggerSpawns;
+    private HashMap<String, Set<Vector>> teamTaggerSpawns;
 
     public TagMap(YamlConfiguration ymlConfig, YamlConfiguration gamemodeYml,
                          GameManager gameManager, CombatManager combatManager) {
@@ -50,11 +49,11 @@ public class TagMap extends CBCMap {
 
             // Evader spawns are not attached to teams
             ConfigurationSection evaderSpawnSection = gamemodeYml.getConfigurationSection("EvaderSpawns");
-            evaderSpawns = new ArrayList<>();
+            evaderSpawns = new HashSet<>();
 
             assert evaderSpawnSection != null;
             for (String key : evaderSpawnSection.getValues(false).keySet()) {
-                evaderSpawns.add(VectorUtil.blockStrListToVecList(evaderSpawnSection.getStringList(key)));
+                evaderSpawns.add(getVectorSetFromStrings(evaderSpawnSection.getStringList(key)));
             }
 
         }
@@ -66,7 +65,7 @@ public class TagMap extends CBCMap {
             ConfigurationSection baseSpawnSection = gamemodeYml.getConfigurationSection("TeamEvaderSpawns");
             assert baseSpawnSection != null;
             for (String teamName : baseSpawnSection.getValues(false).keySet()) {
-                teamEvaderSpawns.put(teamName, VectorUtil.blockStrListToVecList(baseSpawnSection.getStringList(teamName)));
+                teamEvaderSpawns.put(teamName, getVectorSetFromStrings(baseSpawnSection.getStringList(teamName)));
             }
 
         }
@@ -76,7 +75,7 @@ public class TagMap extends CBCMap {
         if (equalTaggerSpawns) {
 
             // Tagger spawns are the same for every team
-            taggerSpawns = VectorUtil.blockStrListToVecList(gamemodeYml.getStringList("TaggerSpawns"));
+            taggerSpawns = getVectorSetFromStrings(gamemodeYml.getStringList("TaggerSpawns"));
 
         }
         else {
@@ -87,55 +86,55 @@ public class TagMap extends CBCMap {
             ConfigurationSection baseTaggerSpawnSection = gamemodeYml.getConfigurationSection("TeamTaggerSpawns");
             assert baseTaggerSpawnSection != null;
             for (String teamName : baseTaggerSpawnSection.getValues(false).keySet()) {
-                teamTaggerSpawns.put(teamName, VectorUtil.blockStrListToVecList(baseTaggerSpawnSection.getStringList(teamName)));
+                teamTaggerSpawns.put(teamName, getVectorSetFromStrings(baseTaggerSpawnSection.getStringList(teamName)));
             }
 
         }
     }
 
-    public Map<String, List<Location>> getTeamEvaderSpawns () {
-        Map<String, List<Location>> spawnLocationMap = new HashMap<>();
+    public HashMap<String, Set<Location>> getTeamEvaderSpawns () {
+        HashMap<String, Set<Location>> spawnLocationMap = new HashMap<>();
         for (String teamName : teamEvaderSpawns.keySet()) {
-            List<Location> spawnLocations = new ArrayList<>();
+            Set<Location> spawnLocations = new HashSet<>();
             for (Vector spawn : teamEvaderSpawns.get(teamName)) {
-                spawnLocations.add(new Location(getWorld(), spawn.getX(), spawn.getY(), spawn.getZ()));
+                spawnLocations.add(new Location(this.getGameManager().getWorld(), spawn.getX(), spawn.getY(), spawn.getZ()));
             }
             spawnLocationMap.put(teamName, spawnLocations);
         }
         return spawnLocationMap;
     }
 
-    public List<List<Location>> getEvaderSpawns () {
-        List<List<Location>> allSpawnLocations = new ArrayList<>();
-        for (List<Vector> spawns : evaderSpawns) {
-            List<Location> spawnLocations = new ArrayList<>();
+    public List<Set<Location>> getEvaderSpawns () {
+        List<Set<Location>> allSpawnLocations = new ArrayList<>();
+        for (Set<Vector> spawns : evaderSpawns) {
+            Set<Location> spawnLocations = new HashSet<>();
             for (Vector spawn : spawns) {
-                spawnLocations.add(new Location(getWorld(), spawn.getX(), spawn.getY(), spawn.getZ()));
+                spawnLocations.add(new Location(this.getGameManager().getWorld(), spawn.getX(), spawn.getY(), spawn.getZ()));
             }
             allSpawnLocations.add(spawnLocations);
         }
         return allSpawnLocations;
     }
 
-    public Map<String, List<Location>> getTeamTaggerSpawns () {
-        Map<String, List<Location>> spawnLocationMap = new HashMap<>();
+    public HashMap<String, Set<Location>> getTeamTaggerSpawns () {
+        HashMap<String, Set<Location>> spawnLocationMap = new HashMap<>();
         for (String teamName : teamTaggerSpawns.keySet()) {
-            List<Location> spawnLocations = new ArrayList<>();
+            Set<Location> spawnLocations = new HashSet<>();
             for (Vector spawn : teamTaggerSpawns.get(teamName)) {
-                spawnLocations.add(new Location(getWorld(), spawn.getX(), spawn.getY(), spawn.getZ()));
+                spawnLocations.add(new Location(this.getGameManager().getWorld(), spawn.getX(), spawn.getY(), spawn.getZ()));
             }
             spawnLocationMap.put(teamName, spawnLocations);
         }
         return spawnLocationMap;
     }
 
-    public List<Location> getTaggerSpawns () {
+    public Set<Location> getTaggerSpawns () {
 
-        List<Location> spawnLocations = new ArrayList<>();
+        Set<Location> spawnLocations = new HashSet<>();
         if (taggerSpawns == null) return spawnLocations;
 
         for (Vector spawn : taggerSpawns) {
-            spawnLocations.add(new Location(getWorld(), spawn.getX(), spawn.getY(), spawn.getZ()));
+            spawnLocations.add(new Location(this.getGameManager().getWorld(), spawn.getX(), spawn.getY(), spawn.getZ()));
         }
 
         return spawnLocations;

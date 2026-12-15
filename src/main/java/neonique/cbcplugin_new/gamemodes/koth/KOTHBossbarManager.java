@@ -1,6 +1,7 @@
 package neonique.cbcplugin_new.gamemodes.koth;
 
 import neonique.cbcplugin_new.managers.GameBossBarManager;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.attribute.Attribute;
@@ -40,12 +41,12 @@ public class KOTHBossbarManager extends GameBossBarManager {
             middle = smallText(" POINT VACANT ").color(NamedTextColor.WHITE);
         }
         else {
-            middle = smallText(" " + game.getPointControlTeam().name() + " CONTROL ").color(game.getPointControlTeam().textColor());
+            middle = smallText(" " + game.getPointControlTeam().getTeamName() + " CONTROL ").color(game.getPointControlTeam().getColor());
         }
 
         NamedTextColor barColor = NamedTextColor.GRAY;
         if (game.getPointCaptureTeam() != null) {
-            barColor = game.getPointCaptureTeam().textColor();
+            barColor = game.getPointCaptureTeam().getColor();
         }
         // Calculate percentage of bar that should be filled
         float barPercentage = (float) game.getPointCaptureProgress() / (float) game.getPointCaptureMax();
@@ -83,7 +84,7 @@ public class KOTHBossbarManager extends GameBossBarManager {
         List<KOTHTeam> teams = new ArrayList<>(game.getTeams());
         int i = 0; // Number used to track the amount of teams added to the component - this is used for the dashes between numbers
         for (KOTHTeam team : teams) {
-            currentScore = currentScore.append(smallRaisedText(String.valueOf(team.getScore())).color(team.textColor()));
+            currentScore = currentScore.append(smallRaisedText(String.valueOf(team.getScore())).color(team.getColor()));
             i++;
             if (i != teams.size()) {
                 currentScore = currentScore.append(smallRaisedText("-").color(NamedTextColor.WHITE));
@@ -116,7 +117,7 @@ public class KOTHBossbarManager extends GameBossBarManager {
 
             Component teamComponent = Component.text("");
 
-            Collection<KOTHPlayer> players = team.players();
+            Collection<KOTHPlayer> players = team.getPlayers();
 
             for (KOTHPlayer player : players) {
 
@@ -138,16 +139,16 @@ public class KOTHBossbarManager extends GameBossBarManager {
                 // Create component
                 Component playerComponent;
                 if (game.getGameLength() == 0) {
-                    playerComponent = getPlayerHeadDisplay(player, healthDec, player.isOnline(), team.textColor());
+                    playerComponent = getPlayerHeadDisplay(player, healthDec, player.isOnline(), team.getColor());
                 }
                 else {
-                    playerComponent = getPlayerHeadDisplay(player, healthDec, player.isAlive(), team.textColor());
+                    playerComponent = getPlayerHeadDisplay(player, healthDec, player.isAlive(), team.getColor());
                 }
 
                 // Check if player is in hill
                 if (player.isInHill()) {
                     // Add outline around player
-                    playerComponent = playerComponent.append(Component.text("\uF808\uF802\uE470\uF801").color(team.textColor()));
+                    playerComponent = playerComponent.append(Component.text("\uF808\uF802\uE470\uF801").color(team.getColor()));
                 }
 
                 teamComponent = teamComponent.append(playerComponent);
