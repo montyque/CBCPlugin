@@ -1,11 +1,11 @@
 package neonique.cbcplugin_new.gamemodes.assassin;
 
 import neonique.cbcplugin_new.CBCPlugin;
-import neonique.cbcplugin_new.resourcepack.PlayerHeadType;
+import neonique.cbcplugin_new.enums.PlayerHeadType;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.combat.CombatManager;
-import neonique.cbcplugin_new.core.CBCPlayer;
-import neonique.cbcplugin_new.combat.tasks.TempImmunityTask;
+import neonique.cbcplugin_new.managers.CombatManager;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
+import neonique.cbcplugin_new.tasks.weapontasks.TempImmunityTask;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -77,7 +77,7 @@ public class AssassinPlayer extends CBCPlayer {
         // Get head component of target player
         Component subtitleComponent = game.getResourcePackManager().getPlayerHeadComponent(
                 PlayerHeadType.NORMAL, currentTarget.getOfflinePlayer()
-        ).append(Component.text(" " + currentTarget.name()).color(NamedTextColor.AQUA));
+        ).append(Component.text(" " + currentTarget.getName()).color(NamedTextColor.AQUA));
 
         getPlayer().showTitle(
                 Title.title(titleComponent, subtitleComponent, titleTimes(300, 2000, 300))
@@ -88,7 +88,7 @@ public class AssassinPlayer extends CBCPlayer {
 
     public AssassinPlayer selectNextTarget() {
 
-        List<AssassinPlayer> playerList = new ArrayList<>(game.players().stream().filter(CBCPlayer::isAlive).toList());
+        List<AssassinPlayer> playerList = new ArrayList<>(game.getPlayers().stream().filter(CBCPlayer::isAlive).toList());
         Collections.shuffle(playerList);
 
         // Clear target order if length of target order is the same or greater as the amount of players minus 1
@@ -97,7 +97,7 @@ public class AssassinPlayer extends CBCPlayer {
         }
 
         // List of players that are already targets
-        final Set<AssassinPlayer> alreadyTargetedPlayers = game.players().stream()
+        final Set<AssassinPlayer> alreadyTargetedPlayers = game.getPlayers().stream()
                 .map(AssassinPlayer::getCurrentTarget)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());

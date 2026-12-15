@@ -1,75 +1,74 @@
 package neonique.cbcplugin_new.lobby;
 
-import neonique.cbcplugin_new.core.PlayerLike;
-import net.kyori.adventure.audience.Audience;
-import net.kyori.adventure.audience.ForwardingAudience;
-import org.bukkit.GameMode;
+import neonique.cbcplugin_new.managers.GameManager;
+import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
-import org.bukkit.potion.PotionEffect;
-import org.jetbrains.annotations.NotNull;
 
-import java.util.List;
 import java.util.UUID;
 
-public class LobbyPlayer implements PlayerLike, ForwardingAudience {
+public class LobbyPlayer {
 
-    private final UUID playerUUID;
+    GameManager gameManager;
 
-    private LobbyTeam assignedTeam;
-    private boolean spectator = false;
+    Lobby lobby;
+    UUID playerUUID;
 
-    public LobbyPlayer(Player player) {
-        this.playerUUID = player.getUniqueId();
+    LobbyTeam assignedTeam;
+    boolean spectator = false;
+
+    public LobbyPlayer(GameManager gameManager, Lobby lobby, UUID playerUUID) {
+        this.gameManager = gameManager;
+        this.lobby = lobby;
+        this.playerUUID = playerUUID;
+
         assignedTeam = null;
-    }
-
-    public void resetPlayer () {
-
-        if (!isOnline()) return;
-        Player entity = getPlayer();
-
-        resetAllAttributes();
-
-        for (PotionEffect effect : entity.getActivePotionEffects()) {
-            entity.removePotionEffect(effect.getType());
-        }
-
-        entity.setGameMode(GameMode.ADVENTURE);
-        entity.getInventory().clear();
-        entity.updateInventory();
-        entity.setHealth(20);
-        entity.removeScoreboardTag("NVDisable");
-
     }
 
     public void resetAllAttributes () {
-
         Player playerEntity = getPlayer();
         if (playerEntity == null) return;
-        AttributeInstance attr = playerEntity.getAttribute(Attribute.SCALE);
+
+        AttributeInstance attr = playerEntity.getAttribute(Attribute.GENERIC_SCALE);
         if (attr != null) {
             attr.setBaseValue(1.0);
         }
-
     }
 
-    public UUID uuid () {
-        return playerUUID;
+    public String getName() {
+        return getOfflinePlayer().getName();
     }
 
-    public void setSpectator (boolean b) {
-        spectator = b;
+    public OfflinePlayer getOfflinePlayer() {
+        return Bukkit.getOfflinePlayer(playerUUID);
     }
 
-    public void playerJoinTeam (LobbyTeam team) {
-        assignedTeam = team;
+    public Player getPlayer() {
+        OfflinePlayer player = Bukkit.getOfflinePlayer(playerUUID);
+        if (player.getPlayer() != null) {
+            return player.getPlayer();
+        } else {
+            return null;
+        }
     }
 
-    public void playerLeaveTeam() {
-        assignedTeam = null;
+    public boolean isOnline() {
+        return getOfflinePlayer().isOnline();
     }
+
+    public void setSpectator() {
+        spectator = true;
+    }
+
+    public void setNoSpectator() {
+        spectator = false;
+    }
+
+    public void playerJoinTeam(LobbyTeam team) { assignedTeam = team; }
+
+    public void playerLeaveTeam() { assignedTeam = null; }
 
     public LobbyTeam getAssignedTeam() {
         return assignedTeam;
@@ -79,9 +78,7 @@ public class LobbyPlayer implements PlayerLike, ForwardingAudience {
         return spectator;
     }
 
-
-    @Override
-    public @NotNull Iterable<? extends Audience> audiences() {
-        return isOnline() ? List.of(getPlayer()) : List.of();
+    public void setNewPlayer(Player newPlayer) {
+        playerUUID = newPlayer.getUniqueId();
     }
 }

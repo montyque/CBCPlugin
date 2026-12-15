@@ -1,117 +1,104 @@
 package neonique.cbcplugin_new.commands;
 
-import com.mojang.brigadier.suggestion.Suggestions;
-import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-import dev.jorel.commandapi.CommandAPICommand;
-import dev.jorel.commandapi.SuggestionInfo;
-import dev.jorel.commandapi.arguments.GreedyStringArgument;
-import dev.jorel.commandapi.executors.CommandArguments;
-import neonique.cbcplugin_new.CBCPlugin;
-import neonique.cbcplugin_new.commands.gameutil.GameCommandBranch;
-import neonique.cbcplugin_new.commands.gameutil.GameCommands;
-import neonique.cbcplugin_new.session.Session;
-import neonique.cbcplugin_new.session.SessionState;
+import neonique.cbcplugin_new.commands.gamesubcommands.game_end;
+import neonique.cbcplugin_new.commands.gamesubcommands.game_lastgamestats;
+import neonique.cbcplugin_new.enums.GameState;
+import neonique.cbcplugin_new.managers.GameManager;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 
-public class GameCommand implements Subcommand {
+public class GameCommand extends _BaseCommand {
 
-    private final Session session;
-    private final GameCommandBranch stopBranch;
+    public GameManager gameManager;
 
-    public GameCommand (Session session) {
-        this.session = session;
-        this.stopBranch = GameCommandBranch.builder("stop")
-                .withExecutor(_ -> session.stopGame())
-                .build();
+    public GameCommand(GameManager gameManager) {
+        this.gameManager = gameManager;
     }
 
     @Override
-    public CommandAPICommand get() {
-        return new CommandAPICommand("game")
-                .withRequirement(_ -> session.state() == SessionState.IN_GAME)
-                .withArguments(new GreedyStringArgument("cmd")
-                        .replaceSuggestions(this::gameSuggester))
-                .executes(this::gameExecutor);
-    }
+    public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
+        int level = args.length;
 
-    private CompletableFuture<Suggestions> gameSuggester (SuggestionInfo<CommandSender> info, SuggestionsBuilder builder) {
-
-        String input = info.currentArg();
-        int lastSpace = input.lastIndexOf(' ');
-
-        // Shift Brigadier's suggestion start offset to the character right after the last space
-        SuggestionsBuilder offsetBuilder = builder.createOffset(builder.getStart() + lastSpace + 1);
-
-        String[] parts = input.split(" ", -1);
-        String currentWord = parts[parts.length - 1].toLowerCase();
-
-        for (String candidate : getSuggestions(info)) {
-            if (candidate.toLowerCase().startsWith(currentWord)) {
-                offsetBuilder.suggest(candidate);
-            }
+        if (!(sender instanceof Player)) {
+            return true;
         }
 
-        return offsetBuilder.buildFuture();
+        // Get user and their permissions
+        Player user = (Player) sender;
+        int perms = getPerms(user);
 
-    }
-
-    public Map<String, GameCommandBranch> getBranches () {
-        Map<String, GameCommandBranch> branches = new HashMap<>();
-        if (session.state() == SessionState.IN_GAME) {
-            branches.put(stopBranch.name(), stopBranch);
-            branches.putAll(session.currentGame().commands().getCommands());
-        }
-        return Map.copyOf(branches);
-    }
-
-    private void gameExecutor (CommandSender sender, CommandArguments arguments) {
-
-        String cmd = (String) arguments.get("cmd");
-        if (cmd == null || cmd.split(" ").length == 0) {
-            sender.sendMessage(Component.text("You must provide a subcommand to execute!").color(NamedTextColor.RED));
-            return;
+        if (level == 0) {
+            user.sendMessage(Component.text("You must include a subcommand!").color(NamedTextColor.YELLOW));
+            return true;
         }
 
-        String[] args = cmd.split(" ");
         String subcommand = args[0].toLowerCase();
-        GameCommandBranch branch = getBranches().get(subcommand);
-        if (branch != null) {
-            try {
-                branch.execute(sender, cmd.substring(cmd.indexOf(' ') + 1));
-            } catch (Exception e) {
-                sender.sendMessage(Component.text("Error executing command: " + e.getMessage()).color(NamedTextColor.RED));
+        if (gameManager.getGameState() == GameState.ACTIVE) {
+            // ************************************************************
+            // END COMMAND - Ends the current game
+            if (checkIfPerms(user, perms, 1)) return true;
+            if (subcommand.equals("end")) {
+                game_end.run(this, user, args, perms);
+                return true;
+            }
+            // ************************************************************
+            // ANY OTHER COMMANDS - Run current game commands
+            if (gameManager.getGameCommands() != null) {
+                gameManager.getGameCommands().run(user, args, perms);
             }
         } else {
-            sender.sendMessage(Component.text("Unknown subcommand: " + subcommand).color(NamedTextColor.RED));
-        }
-
-    }
-
-    public List<String> getSuggestions (SuggestionInfo<CommandSender> info) {
-
-        String input = info.currentArg();
-        int firstSpace = input.indexOf(' ');
-
-        if (firstSpace < 0) {
-            return getBranches().keySet().stream()
-                    .filter(branchName -> branchName.toLowerCase().startsWith(input.toLowerCase()))
-                    .toList();
-        } else {
-            String subcommand = input.substring(0, firstSpace).toLowerCase();
-            GameCommandBranch branch = getBranches().get(subcommand);
-            if (branch != null) {
-                return branch.getSuggestions(info);
+            // ************************************************************
+            // LASTGAMESTATS COMMAND - Displays the stats of the last game to the player
+            if (subcommand.equals("lastgamestats")) {
+                game_lastgamestats.run(this, user, args, perms);
             }
         }
 
-        return List.of();
+        return true;
     }
 
+    @Override
+    public @Nullable List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String alias, @NotNull String[] args) {
+
+        int level = args.length;
+
+        if (!(sender instanceof Player)) {
+            return new ArrayList<>();
+        }
+
+        // Get user and their permissions
+        Player user = (Player) sender;
+        int perms = getPerms(user);
+
+        List<String> tabCompletions = new ArrayList<>();
+
+        if (gameManager.getGameState() == GameState.ACTIVE) {
+            // ************************************************************
+            // Get tab completions from game
+            if (gameManager.getGameCommands() != null) {
+                tabCompletions = gameManager.getGameCommands().tabComplete(user, args, perms);
+            }
+            // Add end command onto tab completions
+            if (perms >= 1) {
+                if (level == 1) {
+                    tabCompletions.add("end");
+                }
+            }
+
+        } else {
+            // ************************************************************
+            // LASTGAMESTATS COMMAND - Displays the stats of the last game to the player
+            tabCompletions.add("lastgamestats");
+        }
+
+        return tabCompletions;
+    }
 }

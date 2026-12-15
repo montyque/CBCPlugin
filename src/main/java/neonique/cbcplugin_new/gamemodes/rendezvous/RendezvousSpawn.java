@@ -1,7 +1,7 @@
 package neonique.cbcplugin_new.gamemodes.rendezvous;
 
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.core.CBCPlayer;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
@@ -11,11 +11,11 @@ import java.util.Collection;
 
 public class RendezvousSpawn extends Location {
 
-    private final RendezvousGame game;
+    private final GameManager gameManager;
 
-    public RendezvousSpawn(RendezvousGame game, World world, Vector vector) {
+    public RendezvousSpawn(World world, Vector vector, GameManager gameManager) {
         super(world, vector.getX(), vector.getY(), vector.getZ());
-        this.game = game;
+        this.gameManager = gameManager;
     }
 
     public boolean isEnemyNearby (CBCPlayer ownPlayer, double radius) {
@@ -23,8 +23,8 @@ public class RendezvousSpawn extends Location {
         Collection<Player> nearbyPlayerList = getNearbyEntitiesByType(Player.class, radius);
 
         for (Player playerEntity : nearbyPlayerList) {
-            if (game.hasPlayer(playerEntity)) {
-                CBCPlayer player = game.getPlayer(playerEntity);
+            if (gameManager.hasPlayer(playerEntity)) {
+                CBCPlayer player = gameManager.getPlayer(playerEntity);
                 if (player.isAlive()) {
                     if (!player.isAlly(ownPlayer)) {
                         return true;

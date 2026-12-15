@@ -2,9 +2,10 @@ package neonique.cbcplugin_new.gamemodes.tdm;
 
 import neonique.cbcplugin_new.CBCPlugin;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.combat.CombatManager;
-import neonique.cbcplugin_new.core.CBCPlayer;
-import neonique.cbcplugin_new.combat.tasks.TempImmunityTask;
+import neonique.cbcplugin_new.managers.CombatManager;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
+import neonique.cbcplugin_new.tasks.weapontasks.RespawnTimerTask;
+import neonique.cbcplugin_new.tasks.weapontasks.TempImmunityTask;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
@@ -66,7 +67,7 @@ public class TDMPlayer extends CBCPlayer {
     public void playerAfterDeath (CBCPlayer playerKiller) {
 
         // The player will respawn, so we are overriding the old method
-        if (isOnline() && team() != null) {
+        if (isOnline() && getTeam() != null) {
 
             clearEffects();
 
@@ -104,7 +105,7 @@ public class TDMPlayer extends CBCPlayer {
         if (game.isRandomSpawns()) {
             teleportPlayerToSpawn(selectSpawn());
         } else {
-            teleportPlayerToSpawn(((TDMTeam) team()).getPlayerSpawn());
+            teleportPlayerToSpawn(((TDMTeam) getTeam()).getPlayerSpawn());
         }
 
         playerRefresh();

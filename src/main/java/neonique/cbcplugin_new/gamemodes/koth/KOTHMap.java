@@ -1,9 +1,8 @@
 package neonique.cbcplugin_new.gamemodes.koth;
 
-import neonique.cbcplugin_new.mapconfig.CBCMap;
+import neonique.cbcplugin_new.gamemodes._base.CBCMap;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.combat.CombatManager;
-import neonique.cbcplugin_new.util.VectorUtil;
+import neonique.cbcplugin_new.managers.CombatManager;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -19,10 +18,10 @@ public class KOTHMap extends CBCMap {
     static final Set<String> GM_YAML_REQUIRED_KEYS = new HashSet<>(Arrays.asList(GM_YAML_SET_VALUES));
 
     private boolean onlyTeamSpawns; // True if players should only spawn in their team spawns after death
-    private Map<String, List<Vector>> teamSpawns; // The locations of each team's spawns
-    private List<Vector> randomSpawns; // If onlyTeamSpawns
+    private HashMap<String, Set<Vector>> teamSpawns; // The locations of each team's spawns
+    private Set<Vector> randomSpawns; // If onlyTeamSpawns
 
-    private Map<String, List<Vector>> blocksOnCapture; // The locations of each team's spawns
+    private HashMap<String, Set<Vector>> blocksOnCapture; // The locations of each team's spawns
 
     private ConfigurationSection hillSettingsSection;
 
@@ -48,14 +47,14 @@ public class KOTHMap extends CBCMap {
         ConfigurationSection baseSpawnSection = gamemodeYml.getConfigurationSection("TeamSpawns");
         assert baseSpawnSection != null;
         for (String teamName : baseSpawnSection.getValues(false).keySet()) {
-            teamSpawns.put(teamName, VectorUtil.blockStrListToVecList(baseSpawnSection.getStringList(teamName)));
+            teamSpawns.put(teamName, getVectorSetFromStrings(baseSpawnSection.getStringList(teamName)));
         }
 
         // Random spawns - where players will spawn after death
         // Uses team spawns for normal spawns if random spawns are not specified
         List<String> randomSpawnsStringList = ymlConfig.getStringList("RandomSpawns");
         if (!randomSpawnsStringList.isEmpty()) {
-            randomSpawns = VectorUtil.blockStrListToVecList(randomSpawnsStringList);
+            randomSpawns = getVectorSetFromStrings(randomSpawnsStringList);
             onlyTeamSpawns = false;
         }
         else {
@@ -71,7 +70,7 @@ public class KOTHMap extends CBCMap {
         ConfigurationSection blocksOnCaptureSection = gamemodeYml.getConfigurationSection("BlocksOnCapture");
         if (blocksOnCaptureSection != null) {
             for (String material : blocksOnCaptureSection.getValues(false).keySet()) {
-                blocksOnCapture.put(material, VectorUtil.blockStrListToVecList(blocksOnCaptureSection.getStringList(material)));
+                blocksOnCapture.put(material, getVectorSetFromStrings(blocksOnCaptureSection.getStringList(material)));
             }
         }
 
@@ -80,18 +79,18 @@ public class KOTHMap extends CBCMap {
     public List<Location> getRandomSpawns () {
         List<Location> spawns = new ArrayList<>();
         for (Vector spawnVector : getSpawnpointCoordinates()) {
-            spawns.add(new Location(getWorld(), spawnVector.getX(),
+            spawns.add(new Location(this.getGameManager().getWorld(), spawnVector.getX(),
                     spawnVector.getY(), spawnVector.getZ()));
         }
         return spawns;
     }
 
-    public Map<String, List<Location>> getTeamSpawns () {
-        Map<String, List<Location>> spawnLocationMap = new HashMap<>();
+    public HashMap<String, Set<Location>> getTeamSpawns () {
+        HashMap<String, Set<Location>> spawnLocationMap = new HashMap<>();
         for (String teamName : teamSpawns.keySet()) {
-            List<Location> spawnLocations = new ArrayList<>();
+            Set<Location> spawnLocations = new HashSet<>();
             for (Vector spawn : teamSpawns.get(teamName)) {
-                spawnLocations.add(new Location(getWorld(), spawn.getX(), spawn.getY(), spawn.getZ()));
+                spawnLocations.add(new Location(this.getGameManager().getWorld(), spawn.getX(), spawn.getY(), spawn.getZ()));
             }
             spawnLocationMap.put(teamName, spawnLocations);
         }
@@ -119,7 +118,7 @@ public class KOTHMap extends CBCMap {
             zoneCenter = getMapCentre();
         }
         else {
-            Vector zoneCenterVector = VectorUtil.strToVec(zoneCenterString);
+            Vector zoneCenterVector = convertStringToVector(zoneCenterString);
             zoneCenter = new Location(getWorld(), zoneCenterVector.getX() + 0.5, zoneCenterVector.getY(), zoneCenterVector.getZ() + 0.5);
         }
 
@@ -130,7 +129,7 @@ public class KOTHMap extends CBCMap {
 
     }
 
-    public Map<String, List<Vector>> getBlocksOnCapture() {
+    public HashMap<String, Set<Vector>> getBlocksOnCapture() {
         return blocksOnCapture;
     }
 

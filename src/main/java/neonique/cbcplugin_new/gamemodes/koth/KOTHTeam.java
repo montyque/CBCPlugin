@@ -1,9 +1,7 @@
 package neonique.cbcplugin_new.gamemodes.koth;
 
-import neonique.cbcplugin_new.core.CBCTeam;
-import neonique.cbcplugin_new.core.CBCPlayer;
-import neonique.cbcplugin_new.core.TeamLike;
-import neonique.cbcplugin_new.gamemodes.ctf.CTFGame;
+import neonique.cbcplugin_new.gamemodes._base.CBCTeam;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
 import neonique.cbcplugin_new.util.StringUtil;
 import neonique.cbcplugin_new.util.TextUtil;
 import net.kyori.adventure.text.Component;
@@ -27,7 +25,7 @@ public class KOTHTeam extends CBCTeam<KOTHPlayer> {
     boolean tied = true;
 
     // Map variables
-    private List<Location> teamSpawns; // Where players spawn at the team's base
+    private Set<Location> teamSpawns; // Where players spawn at the team's base
 
     boolean outOfGame = false;
 
@@ -41,17 +39,18 @@ public class KOTHTeam extends CBCTeam<KOTHPlayer> {
     private String materialColorName = "";
 
 
-    public KOTHTeam (KOTHGame game, TeamLike originalTeam, String teamIdNum) {
-        super(originalTeam, teamIdNum);
+    public KOTHTeam(KOTHGame game, String teamId, String teamIdNum, String teamName, NamedTextColor teamColor,
+                   String prefix, ItemStack item, ItemStack glassHead) {
+        super(teamId, teamIdNum, teamName, teamColor, prefix, item, glassHead);
         this.game = game;
 
-        if (textColor() == NamedTextColor.RED) {
+        if (teamColor == NamedTextColor.RED) {
             materialColorName = "RED";
-        } else if (textColor() == NamedTextColor.BLUE) {
+        } else if (teamColor == NamedTextColor.BLUE) {
             materialColorName = "BLUE";
-        } else if (textColor() == NamedTextColor.GREEN) {
+        } else if (teamColor == NamedTextColor.GREEN) {
             materialColorName = "LIME";
-        } else if (textColor() == NamedTextColor.YELLOW) {
+        } else if (teamColor == NamedTextColor.YELLOW) {
             materialColorName = "YELLOW";
         }
 
@@ -63,7 +62,7 @@ public class KOTHTeam extends CBCTeam<KOTHPlayer> {
         pointsScored++;
 
         // Give point defended to any player in the point
-        for (KOTHPlayer player : players()) {
+        for (KOTHPlayer player : getPlayers()) {
             if (player.isInHill()) {
                 player.addPointDefended();
             }
@@ -75,7 +74,7 @@ public class KOTHTeam extends CBCTeam<KOTHPlayer> {
 
         // Get all team members and check if they are in hill
         // Give point defended to any player in the point
-        for (KOTHPlayer player : players()) {
+        for (KOTHPlayer player : getPlayers()) {
             if (player.isInHill()) {
                 player.addHillCapture();
             }
@@ -86,12 +85,12 @@ public class KOTHTeam extends CBCTeam<KOTHPlayer> {
 
         outOfGame = true;
 
-        Component titleComponent = Component.text(StringUtil.getPlacementString(place).toUpperCase() + " PLACE").decorate(TextDecoration.BOLD).color(textColor());
+        Component titleComponent = Component.text(StringUtil.getPlacementString(place).toUpperCase() + " PLACE").decorate(TextDecoration.BOLD).color(getColor());
         Component subtitleComponent = Component.text("You've earned your spot!");
 
         Title title = Title.title(titleComponent, subtitleComponent, TextUtil.titleTimes(0, 3000, 700));
 
-        for (CBCPlayer player : players()) {
+        for (CBCPlayer player : getPlayers()) {
             // Kill player if still alive
             if (player.isAlive()) {
                 // Set player unalive
@@ -155,11 +154,11 @@ public class KOTHTeam extends CBCTeam<KOTHPlayer> {
         return validSpawns.get(new Random().nextInt(validSpawns.size()));
     }
 
-    public void setTeamSpawns(List<Location> spawns) {
+    public void setTeamSpawns(Set<Location> spawns) {
         teamSpawns = spawns;
     }
 
-    public List<Location> getTeamSpawns() {
+    public Set<Location> getTeamSpawns() {
         return teamSpawns;
     }
 

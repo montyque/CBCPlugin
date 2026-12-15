@@ -1,9 +1,11 @@
 package neonique.cbcplugin_new.gamemodes.showdown;
-/*
-import neonique.cbcplugin_new.combat.DeathCause;
-import neonique.cbcplugin_new.core.BaseTeamGameCommands;
-import neonique.cbcplugin_new.core.CBCTeam;
-import neonique.cbcplugin_new.core.CBCPlayer;
+
+import neonique.cbcplugin_new.enums.DeathCause;
+import neonique.cbcplugin_new.gamemodes._base.BaseTeamGameCommands;
+import neonique.cbcplugin_new.gamemodes._base.CBCTeam;
+import neonique.cbcplugin_new.managers.GameManager;
+import neonique.cbcplugin_new.managers.CombatManager;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -13,8 +15,8 @@ public class ShowdownGameCommands extends BaseTeamGameCommands {
 
     private final ShowdownGame game;
 
-    public ShowdownGameCommands(ShowdownGame game) {
-        super(game);
+    public ShowdownGameCommands(GameManager gm, CombatManager wm, ShowdownGame game) {
+        super(gm, wm, game);
         this.game = game;
     }
 
@@ -26,7 +28,11 @@ public class ShowdownGameCommands extends BaseTeamGameCommands {
 
         // Kill player if player is alive
         if (player.isAlive()) {
-            game.getCombatManager().playerDeath(player, DeathCause.COMMAND);
+            if (player.getLastPlayerHitBy() != null) {
+                combatManager.playerDeath(player, player.getLastPlayerHitBy(), DeathCause.COMMAND, false);
+            } else {
+                combatManager.playerDeath(player, null, DeathCause.COMMAND, false);
+            }
         }
 
         removePlayerFromTeam(player, false);
@@ -35,7 +41,7 @@ public class ShowdownGameCommands extends BaseTeamGameCommands {
         if (player.isOnline()) {
             player.getPlayer().sendMessage(
                     Component.text("You have been added to ").color(NamedTextColor.GREEN).append(
-                            Component.text(team.name()).color(team.textColor())
+                            Component.text(team.getTeamName()).color(team.getColor())
                     ).append(
                             Component.text(" team!").color(NamedTextColor.GREEN)
                     ).decorate(TextDecoration.BOLD)
@@ -101,4 +107,3 @@ public class ShowdownGameCommands extends BaseTeamGameCommands {
 
     }
 }
-*/

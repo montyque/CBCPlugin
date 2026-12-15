@@ -1,19 +1,18 @@
 package neonique.cbcplugin_new.gamemodes.kmation;
 
 import neonique.cbcplugin_new.CBCPlugin;
-import neonique.cbcplugin_new.core.FFAGame;
-import neonique.cbcplugin_new.core.CBCGamemode;
-import neonique.cbcplugin_new.core.FFAGameContext;
+import neonique.cbcplugin_new.gamemodes.CBCGamemode;
+import neonique.cbcplugin_new.gamemodes.GameContext;
 import neonique.cbcplugin_new.gamemodes._base.*;
 import neonique.cbcplugin_new.listeners.gamemodes.PlayerNoMove;
 import neonique.cbcplugin_new.managers.GameBossBarManager;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.combat.CombatManager;
+import neonique.cbcplugin_new.managers.CombatManager;
 import neonique.cbcplugin_new.scoreboard.CBCScoreboardManager;
 import neonique.cbcplugin_new.scoreboard.CBCScoreboardTeam;
 import neonique.cbcplugin_new.tasks.gamemodetasks.IncrementGameTimeTask;
-import neonique.cbcplugin_new.gamemodes.kmation.tasks.KMationCycleTimerTask;
-import neonique.cbcplugin_new.gamemodes.kmation.tasks.KMationStartGameTimer;
+import neonique.cbcplugin_new.tasks.gamemodetasks.kmation.KMationCycleTimerTask;
+import neonique.cbcplugin_new.tasks.gamemodetasks.kmation.KMationStartGameTimer;
 import neonique.cbcplugin_new.util.StringUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -22,9 +21,14 @@ import net.kyori.adventure.title.Title;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.scoreboard.Scoreboard;
+import org.bukkit.scoreboard.ScoreboardManager;
+import org.bukkit.scoreboard.Team;
 
 import java.time.Duration;
 import java.util.*;
+
+import static neonique.cbcplugin_new.CBCPlugin.getGameManager;
 
 public class KMationGame extends FFAGame<KMationPlayer, KMationMap> {
 
@@ -66,7 +70,7 @@ public class KMationGame extends FFAGame<KMationPlayer, KMationMap> {
     }
 
     @Override
-    public KMationPlayer createPlayer(Player playerEntity) {
+    public KMationPlayer createGamemodePlayer (Player playerEntity) {
         return new KMationPlayer(this, getGameManager(), getCombatManager(), playerEntity);
     }
 
@@ -81,7 +85,7 @@ public class KMationGame extends FFAGame<KMationPlayer, KMationMap> {
     }
 
     @Override
-    public void setupGame (FFAGameContext ctx) {
+    public void setupGame (GameContext ctx) {
 
         final GameManager gameManager = getGameManager();
         final CombatManager combatManager = getCombatManager();
@@ -96,7 +100,8 @@ public class KMationGame extends FFAGame<KMationPlayer, KMationMap> {
         createHeaderTitle();
 
         // Enable weapons
-        combatManager.activate(this);
+        combatManager.activateWeapons();
+        gameManager.resetPlayerList();
 
         // Setup gamemode game variables
         this.maxPlayersInFinalCycle = ctx.getIntVars().getOrDefault("maxPlayersInFinalCycle", 4);
@@ -113,13 +118,13 @@ public class KMationGame extends FFAGame<KMationPlayer, KMationMap> {
         teleportSpectators();
 
         List<KMationSpawn> gameStartSpawns = sortSpawns();
-        List<KMationPlayer> shuffledPlayers = this.players();
+        List<KMationPlayer> shuffledPlayers = getPlayers();
         Collections.shuffle(shuffledPlayers);
         int spawnNum = 0;
 
         for (KMationPlayer player : shuffledPlayers) {
             if (!player.isOnline()) continue;
-            player.teleportPlayerToSpawn(gameStartSpawns.get(spawnNum), this.getMap().getMapCentre());
+            player.teleportPlayerToSpawn(gameStartSpawns.get(spawnNum), getMap().getMapCentre());
             player.playerSetupGame();
             spawnNum++;
         }
@@ -146,7 +151,7 @@ public class KMationGame extends FFAGame<KMationPlayer, KMationMap> {
         eliminatedTeam.setColor(NamedTextColor.RED); // Set team color
 
         // Check if game starts in final cycle
-        if (this.players().size() <= maxPlayersInFinalCycle) finalCycle = true;
+        if (getPlayers().size() <= maxPlayersInFinalCycle) finalCycle = true;
 
         // Set list of players in last
         updatePlayersInLast();
@@ -168,9 +173,9 @@ public class KMationGame extends FFAGame<KMationPlayer, KMationMap> {
     }
 
     @Override
-    public void stop() {
+    public void resetGame() {
 
-        super.stop();
+        super.resetGame();
 
         PlayerMoveEvent.getHandlerList().unregister(noMoveListener);
 
@@ -191,14 +196,14 @@ public class KMationGame extends FFAGame<KMationPlayer, KMationMap> {
 
     public void startGame () {
 
-        this.getMap().fillBlocksAtEnd();
+        getMap().fillBlocksAtEnd();
 
         // Allow players to move
         PlayerMoveEvent.getHandlerList().unregister(noMoveListener);
         noMoveListener = null;
 
         // Initialise all players
-        for (KMationPlayer player : this.players()) {
+        for (KMationPlayer player : getPlayers()) {
             if (!player.isOnline()) return;
             player.playerStartGame();
         }
@@ -449,7 +454,7 @@ public class KMationGame extends FFAGame<KMationPlayer, KMationMap> {
                 Component.text("").append(
                         Component.text("❌ > ").decorate(TextDecoration.BOLD)
                 ).append(
-                        Component.text(player.name()).color(NamedTextColor.RED)
+                        Component.text(player.getName()).color(NamedTextColor.RED)
                 ).append(
                         Component.text(" has been eliminated.").color(NamedTextColor.WHITE)
                 )
@@ -596,7 +601,7 @@ public class KMationGame extends FFAGame<KMationPlayer, KMationMap> {
         List<KMationPlayer> playersSorted;
 
         if (includeEliminatedPlayers) {
-            playersSorted = new ArrayList<>(this.players());
+            playersSorted = new ArrayList<>(getPlayers());
         } else {
             playersSorted = new ArrayList<>(getKMationPlayersInGame());
         }
@@ -605,7 +610,7 @@ public class KMationGame extends FFAGame<KMationPlayer, KMationMap> {
                 .thenComparing(Comparator.comparingInt(KMationPlayer::getCyclesSurvived).reversed())
                 .thenComparing(Comparator.comparingInt(KMationPlayer::getCycleKills).reversed())
                 .thenComparing(Comparator.comparingInt(KMationPlayer::getKills).reversed())
-                .thenComparing(KMationPlayer::name)
+                .thenComparing(KMationPlayer::getName)
         );
 
         if (descending) {
@@ -640,7 +645,7 @@ public class KMationGame extends FFAGame<KMationPlayer, KMationMap> {
         getCombatManager().setupMap(map);
 
         // Get spawns
-        spawns = map.getKMationSpawns(this);
+        spawns = map.getKMationSpawns();
 
     }
 
@@ -651,14 +656,14 @@ public class KMationGame extends FFAGame<KMationPlayer, KMationMap> {
 
         // Select the first spawn
         Comparator<KMationSpawn> byDistanceFromCenter =
-                (KMationSpawn loc1, KMationSpawn loc2) -> Double.compare(loc1.distanceSquared(this.getMap().getMapCentre()), loc2.distanceSquared(this.getMap().getMapCentre()));
+                (KMationSpawn loc1, KMationSpawn loc2) -> Double.compare(loc1.distanceSquared(getMap().getMapCentre()), loc2.distanceSquared(getMap().getMapCentre()));
         roundSpawnList.sort(byDistanceFromCenter);
         Collections.reverse(roundSpawnList);
 
         spawnOrder.add(roundSpawnList.get(0));
         roundSpawnList.remove(0);
 
-        while (spawnOrder.size() < this.players().size()) {
+        while (spawnOrder.size() < getPlayers().size()) {
             double minDistanceFromSpawns = 0;
             KMationSpawn spawnSelected = null;
             for (KMationSpawn spawn : new ArrayList<>(roundSpawnList)) {
@@ -681,7 +686,7 @@ public class KMationGame extends FFAGame<KMationPlayer, KMationMap> {
     }
 
     public List<KMationPlayer> getKMationPlayersInGame() {
-        return this.players().stream().filter(p -> !p.isEliminated()).toList();
+        return getPlayers().stream().filter(p -> !p.isEliminated()).toList();
     }
 
     public int getCycleTimer() {

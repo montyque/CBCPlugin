@@ -1,24 +1,25 @@
 package neonique.cbcplugin_new.gamemodes.showdown;
 
-import neonique.cbcplugin_new.core.CBCTeam;
-import neonique.cbcplugin_new.core.TeamLike;
-import neonique.cbcplugin_new.mapconfig.spawns.MapStartSpawn;
+import neonique.cbcplugin_new.gamemodes._base.CBCTeam;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
-import org.bukkit.Location;
-
-import java.util.List;
+import org.bukkit.inventory.ItemStack;
 
 public class ShowdownTeam extends CBCTeam<ShowdownPlayer> {
 
     // Set variables relating to showdown game
+    private final ShowdownGame game;
     private int roundsWon;
     private int playersLeftAlive;
     private boolean teamAlive;
+    private ShowdownSpawn currentRoundSpawn;
 
-    public ShowdownTeam (TeamLike originalTeam, String teamIdNum) {
-        super(originalTeam, teamIdNum);
+    public ShowdownTeam(ShowdownGame showdownGame, String teamId, String teamName, String teamNumId, NamedTextColor teamColor,
+                        String prefix, ItemStack item, ItemStack glassHead) {
+        super(teamId, teamName, teamNumId, teamColor, prefix, item, glassHead);
+        this.game = showdownGame;
         roundsWon = 0;
         teamAlive = false;
     }
@@ -27,29 +28,49 @@ public class ShowdownTeam extends CBCTeam<ShowdownPlayer> {
         return roundsWon;
     }
 
-    public void teleportPlayers (List<MapStartSpawn> spawns, Location lookLocation) {
-        int spawnIndex = 0;
-        for (ShowdownPlayer player : onlinePlayers()) {
-            MapStartSpawn spawn = spawns.get(spawnIndex++ % spawns.size());
-            player.teleportPlayerToSpawn(spawn.location(), lookLocation);
+    public void teleportPlayers (ShowdownSpawn spawn) {
+        for (ShowdownPlayer player : getOnlinePlayers()) {
+            player.teleportPlayerToSpawn(spawn, game.getMap().getMapCentre());
+            player.playerSetupRound();
         }
     }
 
     public void setupRound () {
         playersLeftAlive = updatePlayersLeftAlive(false);
         teamAlive = playersLeftAlive != 0;
-        for (ShowdownPlayer player : onlinePlayers()) {
-            player.playerSetupRound();
-        }
     }
 
     public int updatePlayersLeftAlive (boolean checkAlive) {
         if (checkAlive) {
-            playersLeftAlive = alivePlayers().size();
+            playersLeftAlive = getAlivePlayers().size();
         } else {
-            playersLeftAlive = onlinePlayers().size();
+            playersLeftAlive = getOnlinePlayers().size();
         }
         return playersLeftAlive;
+    }
+
+    public void eliminateTeam () {
+
+        teamAlive = false;
+        // Send message
+        game.getGameManager().sendGlobalMessage(
+                Component.text("TEAM ELIMINATED > ").decorate(TextDecoration.BOLD).color(NamedTextColor.WHITE)
+                        .append(Component.text(getTeamName()).decorate(TextDecoration.BOLD).color(getColor()))
+                        .append(Component.text(" has been eliminated!").decoration(TextDecoration.BOLD, TextDecoration.State.FALSE).color(NamedTextColor.WHITE))
+        );
+    }
+
+    public void reviveTeam () {
+
+        teamAlive = true;
+
+        // Send message
+        game.getGameManager().sendGlobalMessage(
+                Component.text("TEAM REVIVED > ").decorate(TextDecoration.BOLD).color(NamedTextColor.WHITE)
+                        .append(Component.text(getTeamName()).decorate(TextDecoration.BOLD).color(getColor()))
+                        .append(Component.text(" has been revived as at least one member is back alive!").decoration(TextDecoration.BOLD, TextDecoration.State.FALSE).color(NamedTextColor.WHITE))
+        );
+
     }
 
     public void teamWonRound () {
@@ -64,12 +85,11 @@ public class ShowdownTeam extends CBCTeam<ShowdownPlayer> {
         return playersLeftAlive;
     }
 
-    public void reviveTeam () {
-        teamAlive = true;
+    public void setRoundSpawn(ShowdownSpawn spawn) {
+        currentRoundSpawn = spawn;
     }
 
-    public void eliminateTeam () {
-        teamAlive = false;
+    public ShowdownSpawn getRoundSpawn() {
+        return currentRoundSpawn;
     }
-
 }

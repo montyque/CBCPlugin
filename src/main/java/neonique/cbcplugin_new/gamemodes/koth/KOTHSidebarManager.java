@@ -1,7 +1,7 @@
 package neonique.cbcplugin_new.gamemodes.koth;
 
 import neonique.cbcplugin_new.gamemodes._base.*;
-import neonique.cbcplugin_new.scoreboard.ClientSidebar;
+import neonique.cbcplugin_new.misc.ClientSidebar;
 import neonique.cbcplugin_new.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -85,14 +85,14 @@ public class KOTHSidebarManager extends GameSidebarManager {
 
         // Adding crossbow char to team string
         teamComponent = teamComponent.append(
-                Component.text(team.prefix() + " ").color(team.textColor()).decorate(TextDecoration.BOLD)
+                Component.text(team.getPrefix() + " ").color(team.getColor()).decorate(TextDecoration.BOLD)
         );
 
         // Adding team name to team string
-        int teamNameLength = TextUtil.getPixelLengthOfText(team.name() + " Team");
+        int teamNameLength = TextUtil.getPixelLengthOfText(team.getTeamName() + " Team");
 
         teamComponent = teamComponent.append(
-                Component.text(team.name() + " Team").color(team.textColor())
+                Component.text(team.getTeamName() + " Team").color(team.getColor())
         );
 
         // Add space to make teams even
@@ -133,7 +133,7 @@ public class KOTHSidebarManager extends GameSidebarManager {
         }
 
         if (game.getGameManager().isEventGame()) {
-            spectatorLeaderboardComponents = statCycle.getComponents(game.players());
+            spectatorLeaderboardComponents = statCycle.getComponents(game.getPlayers());
         }
 
         displayToEveryone.add(blankComponent());
@@ -148,8 +148,8 @@ public class KOTHSidebarManager extends GameSidebarManager {
         if (player != null) {
 
             // Check if player's team is on team order on sidebar
-            if (player.team() != null) {
-                KOTHTeam team = (KOTHTeam) player.team();
+            if (player.getTeam() != null) {
+                KOTHTeam team = (KOTHTeam) player.getTeam();
                 if (teamOrderOnSidebar.containsKey(team)) {
 
                     int slot = teamOrderOnSidebar.get(team);

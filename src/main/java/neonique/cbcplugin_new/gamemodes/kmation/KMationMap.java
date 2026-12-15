@@ -1,8 +1,8 @@
 package neonique.cbcplugin_new.gamemodes.kmation;
 
-import neonique.cbcplugin_new.mapconfig.CBCMap;
+import neonique.cbcplugin_new.gamemodes._base.CBCMap;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.combat.CombatManager;
+import neonique.cbcplugin_new.managers.CombatManager;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.util.Vector;
 
@@ -29,10 +29,10 @@ public class KMationMap extends CBCMap {
         averageY = gamemodeYml.getDouble("AverageY", getMapCentre().getY());
     }
 
-    public List<KMationSpawn> getKMationSpawns (KMationGame game) {
+    public List<KMationSpawn> getKMationSpawns () {
         List<KMationSpawn> spawns = new ArrayList<>();
         for (Vector spawnVector : getSpawnpointCoordinates()) {
-            spawns.add(new KMationSpawn(game, getWorld(), spawnVector, enemyRadius,
+            spawns.add(new KMationSpawn(this.getGameManager().getWorld(), spawnVector, getGameManager(), enemyRadius,
                     enemyTargetDistance, isIgnoreYInSpawnCalculations(), getMapCentre(), averageY));
         }
         return spawns;

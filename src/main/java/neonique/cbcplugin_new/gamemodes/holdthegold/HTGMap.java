@@ -1,9 +1,8 @@
 package neonique.cbcplugin_new.gamemodes.holdthegold;
 
-import neonique.cbcplugin_new.mapconfig.CBCMap;
+import neonique.cbcplugin_new.gamemodes._base.CBCMap;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.combat.CombatManager;
-import neonique.cbcplugin_new.util.VectorUtil;
+import neonique.cbcplugin_new.managers.CombatManager;
 import org.bukkit.Location;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.util.Vector;
@@ -18,7 +17,7 @@ public class HTGMap extends CBCMap {
     static final Set<String> GM_YAML_REQUIRED_KEYS = new HashSet<>(Arrays.asList(GM_YAML_SET_VALUES));
 
     private Vector goldSpawn;
-    private Map<String, Vector> teamSpawns;
+    private HashMap<String, Vector> teamSpawns;
 
     // Ally radius and enemy radius
     private final int allyRadius;
@@ -39,20 +38,20 @@ public class HTGMap extends CBCMap {
         setTeamsAllowed(allowedTeams);
 
         assert gamemodeYml.getConfigurationSection("TeamSpawns") != null;
-        teamSpawns = VectorUtil.blockStrMapToVecMap(Objects.requireNonNull(gamemodeYml.getConfigurationSection("TeamSpawns")).getValues(false));
+        teamSpawns = getVectorHashMapFromStrings(Objects.requireNonNull(gamemodeYml.getConfigurationSection("TeamSpawns")).getValues(false));
 
-        goldSpawn = VectorUtil.strToVec(Objects.requireNonNull(gamemodeYml.getString("GoldSpawn")));
+        goldSpawn = convertStringToVector(Objects.requireNonNull(gamemodeYml.getString("GoldSpawn")));
 
         allyRadius = gamemodeYml.getInt("AllyRadius", 15);
         enemyRadius = gamemodeYml.getInt("EnemyRadius", 15);
         spawnGoldRadius = gamemodeYml.getInt("SpawnGoldRadius", 60);
     }
 
-    public List<HTGSpawn> getHTGSpawns (HTGGame game) {
+    public List<HTGSpawn> getHTGSpawns () {
 
         List<HTGSpawn> spawns = new ArrayList<>();
         for (Vector spawnVector : getSpawnpointCoordinates()) {
-            spawns.add(new HTGSpawn(getWorld(), spawnVector, game, allyRadius, enemyRadius, spawnGoldRadius, isIgnoreYInSpawnCalculations()));
+            spawns.add(new HTGSpawn(this.getGameManager().getWorld(), spawnVector, getGameManager(), allyRadius, enemyRadius, spawnGoldRadius, isIgnoreYInSpawnCalculations()));
         }
         return spawns;
     }
@@ -62,7 +61,7 @@ public class HTGMap extends CBCMap {
         HashMap<String, Location> teamSpawnHashMap = new HashMap<>();
         for (String teamId : teamSpawns.keySet()) {
             Vector vector = teamSpawns.get(teamId);
-            teamSpawnHashMap.put(teamId, new Location(getWorld(),
+            teamSpawnHashMap.put(teamId, new Location(this.getGameManager().getWorld(),
                     vector.getX(), vector.getY(), vector.getZ()));
         }
         return teamSpawnHashMap;

@@ -1,13 +1,11 @@
 package neonique.cbcplugin_new.gamemodes.throwdown;
 
-import neonique.cbcplugin_new.mechanics.DeathBorderShape;
-import neonique.cbcplugin_new.mapconfig.CBCMap;
-import neonique.cbcplugin_new.mechanics.DeathBorder;
-import neonique.cbcplugin_new.mechanics.FFASpawnpoint;
+import neonique.cbcplugin_new.enums.DeathBorderShape;
+import neonique.cbcplugin_new.gamemodes._base.CBCMap;
+import neonique.cbcplugin_new.gameobjects.DeathBorder;
+import neonique.cbcplugin_new.gameobjects.FFASpawnpoint;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.combat.CombatManager;
-import neonique.cbcplugin_new.util.VectorUtil;
-import org.bukkit.Location;
+import neonique.cbcplugin_new.managers.CombatManager;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.util.Vector;
 
@@ -24,14 +22,14 @@ public class ThrowdownMap extends CBCMap {
     private final boolean suddenDeathEnabled;
     private int suddenDeathTimer;
     private boolean suddenDeathBorderEnabled;
-    private DeathBorder.DeathBorderShape suddenDeathBorderShape;
+    private DeathBorderShape suddenDeathBorderShape;
     private int suddenDeathBorderStartRadius;
     private int suddenDeathBorderShrinkRate;
     private int suddenDeathBorderUpwardsLimit;
     private int suddenDeathBorderDownwardsLimit;
     private int suddenDeathBorderRadiusLimit;
 
-    private final List<Vector> spawnOverrides;
+    private final Set<Vector> spawnOverrideSet;
 
     public ThrowdownMap(YamlConfiguration baseYml, YamlConfiguration gamemodeYml,
                        GameManager gameManager, CombatManager combatManager) {
@@ -47,7 +45,7 @@ public class ThrowdownMap extends CBCMap {
             suddenDeathTimer = gamemodeYml.getInt("SuddenDeathTimer");
             suddenDeathBorderEnabled = gamemodeYml.getBoolean("SuddenDeathBorder");
             if (suddenDeathBorderEnabled) {
-                suddenDeathBorderShape = DeathBorder.DeathBorderShape.valueOf(gamemodeYml.getString("SuddenDeathBorderShape", "CIRCLE").toUpperCase());
+                suddenDeathBorderShape = DeathBorderShape.valueOf(gamemodeYml.getString("SuddenDeathBorderShape", "CIRCLE").toUpperCase());
                 suddenDeathBorderStartRadius = gamemodeYml.getInt("SuddenDeathBorderStartRadius");
                 suddenDeathBorderShrinkRate = gamemodeYml.getInt("SuddenDeathBorderShrinkRate");
                 suddenDeathBorderUpwardsLimit = gamemodeYml.getInt("SuddenDeathBorderUpwardsLimit");
@@ -57,8 +55,8 @@ public class ThrowdownMap extends CBCMap {
         }
 
         // Get FFA spawn point coordinates
-        List<String> spawnOverridesStr = gamemodeYml.getStringList("SpawnOverrides");
-        spawnOverrides = VectorUtil.blockStrListToVecList(spawnOverridesStr);
+        List<String> spawnOverrides = gamemodeYml.getStringList("SpawnOverrides");
+        spawnOverrideSet = getVectorSetFromStrings(spawnOverrides);
 
     }
 
@@ -80,15 +78,15 @@ public class ThrowdownMap extends CBCMap {
 
     public List<FFASpawnpoint> getOverrideSpawns() {
         List<FFASpawnpoint> spawnpoints = new ArrayList<>();
-        for (Vector v : spawnOverrides) {
-            spawnpoints.add(new FFASpawnpoint(new Location(getWorld(), v.getX(), v.getY(), v.getZ())));
+        for (Vector spawnpoint : spawnOverrideSet) {
+            spawnpoints.add(new FFASpawnpoint(getGameManager(), spawnpoint));
         }
         return spawnpoints;
     }
 
-    public DeathBorder getSuddenDeathBorder (GameManager gameManager) {
+    public DeathBorder getSuddenDeathBorder() {
         return new DeathBorder(
-                gameManager, getMapCentre(), suddenDeathBorderShape, suddenDeathBorderStartRadius,
+                getGameManager(), getMapCentre(), suddenDeathBorderShape, suddenDeathBorderStartRadius,
                 suddenDeathBorderRadiusLimit, suddenDeathBorderUpwardsLimit,
                 suddenDeathBorderDownwardsLimit, suddenDeathBorderShrinkRate
         );

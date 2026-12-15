@@ -1,7 +1,7 @@
 package neonique.cbcplugin_new.gamemodes.assassin;
 
 import neonique.cbcplugin_new.managers.GameBossBarManager;
-import neonique.cbcplugin_new.core.CBCPlayer;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
 import neonique.cbcplugin_new.util.StringUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -28,7 +28,7 @@ public class AssassinBossbarManager extends GameBossBarManager {
         setServerText(1, createPlayerDisplayComponent());
 
         // Go through each team and each player in every team
-        for (AssassinPlayer player : game.players()) {
+        for (AssassinPlayer player : game.getPlayers()) {
 
             if (!player.isOnline()) continue;
             Player playerEntity = player.getPlayer();
@@ -37,7 +37,7 @@ public class AssassinBossbarManager extends GameBossBarManager {
 
             if (game.getWinner() != null) {
                 CBCPlayer winningPlayer = game.getWinner();
-                topRow = smallText(winningPlayer.name().toUpperCase() + " WINS!")
+                topRow = smallText(winningPlayer.getName().toUpperCase() + " WINS!")
                         .color(NamedTextColor.GREEN);
             }
             else {
@@ -47,7 +47,7 @@ public class AssassinBossbarManager extends GameBossBarManager {
                 if (target == null) {
                     topRow = topRow.append(smallText("NONE").color(NamedTextColor.YELLOW));
                 } else {
-                    topRow = topRow.append(smallText(target.name()).color(NamedTextColor.AQUA));
+                    topRow = topRow.append(smallText(target.getName()).color(NamedTextColor.AQUA));
 
                     // Add change target timer as display
                     int playerChangeTargetTimer = player.getTargetChangeTimer();
@@ -90,7 +90,7 @@ public class AssassinBossbarManager extends GameBossBarManager {
         String playerSeparator = "\uF823";
 
         // Teams
-        Collection<AssassinPlayer> players = game.players();
+        Collection<AssassinPlayer> players = game.getPlayers();
 
         // Update player display
         int i = 0;

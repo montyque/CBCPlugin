@@ -2,7 +2,7 @@ package neonique.cbcplugin_new.gamemodes.throwdown;
 
 import neonique.cbcplugin_new.gamemodes._base.PlayerStatObject;
 import neonique.cbcplugin_new.gamemodes._base.PostGameStats;
-import neonique.cbcplugin_new.core.CBCPlayer;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -31,7 +31,7 @@ public class ThrowdownPostGameStats extends PostGameStats {
         this.game = game;
 
         // Sort players on statistics
-        List<ThrowdownPlayer> playersList = game.players();
+        List<ThrowdownPlayer> playersList = game.getPlayers();
 
         if (!playersList.isEmpty()) {
 
@@ -66,7 +66,7 @@ public class ThrowdownPostGameStats extends PostGameStats {
         );
 
         // Sort players on statistics
-        List<ThrowdownPlayer> playersList = game.players();
+        List<ThrowdownPlayer> playersList = game.getPlayers();
 
         if (!playersList.isEmpty()) {
 
@@ -105,7 +105,7 @@ public class ThrowdownPostGameStats extends PostGameStats {
 
         playerItemMeta.setOwningPlayer(player.getOfflinePlayer());
         playerItemMeta.displayName(
-                player.nameComponent().decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE)
+                player.getNameComponent().decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE)
         );
 
         List<Component> playerLoreList = new ArrayList<>();
@@ -157,9 +157,9 @@ public class ThrowdownPostGameStats extends PostGameStats {
 
         // Adding lore fields
         List<Component> loreList = new ArrayList<>();
-        addLoreField(loreList, "Map", game.getMap().name(), NamedTextColor.GREEN);
+        addLoreField(loreList, "Map", game.getMap().getMapName(), NamedTextColor.GREEN);
         if (game.getWinner() != null) {
-            addLoreField(loreList, "Winner", game.getWinner().name(), NamedTextColor.GOLD);
+            addLoreField(loreList, "Winner", game.getWinner().getName(), NamedTextColor.GOLD);
         }
 
         addLoreBlankLine(loreList);
@@ -191,7 +191,7 @@ public class ThrowdownPostGameStats extends PostGameStats {
     @Override
     public Inventory createInventoryGui(Player user) {
         return inventoryGuiGenerate(user, false,
-                new ArrayList<>(), new ArrayList<>(game.players()));
+                new ArrayList<>(), new ArrayList<>(game.getPlayers()));
     }
 
     @Override

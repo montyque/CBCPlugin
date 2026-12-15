@@ -1,10 +1,9 @@
 package neonique.cbcplugin_new.gamemodes.crossbowtag;
 
-import neonique.cbcplugin_new.core.CBCTeam;
-import neonique.cbcplugin_new.core.CBCGamemode;
+import neonique.cbcplugin_new.gamemodes.CBCGamemode;
 import neonique.cbcplugin_new.gamemodes._base.*;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.scoreboard.ClientSidebar;
+import neonique.cbcplugin_new.misc.ClientSidebar;
 import neonique.cbcplugin_new.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -87,14 +86,14 @@ public class TagSidebarManager extends GameSidebarManager {
 
         // Add team one letter prefix
         teamComponent = teamComponent.append(
-                Component.text(team.prefix() + " ").color(team.textColor()).decorate(TextDecoration.BOLD)
+                Component.text(team.getPrefix() + " ").color(team.getColor()).decorate(TextDecoration.BOLD)
         );
 
         // Adding team name to team string
-        String teamName = team.name() + " Team";
+        String teamName = team.getTeamName() + " Team";
         int teamNameLength = TextUtil.getPixelLengthOfText(teamName);
         teamComponent = teamComponent.append(
-                Component.text(teamName).color(team.textColor())
+                Component.text(teamName).color(team.getColor())
         );
 
         // Add space to make teams even
@@ -113,11 +112,11 @@ public class TagSidebarManager extends GameSidebarManager {
         teamComponent = teamComponent.append(getComponentSpaceOfLength(12));
 
         // Display the current taggers
-        String gamemodeIconTeam = CBCGamemode.SHOWDOWN.getIcon(NamedTextColor.YELLOW);
+        String gamemodeIconTeam = CBCGamemode.SHOWDOWN.getUnicodeIcon(NamedTextColor.YELLOW);
         if (!team.isTeamTaggers()) {
-            if (!team.alivePlayers().isEmpty()) {
+            if (!team.getAlivePlayers().isEmpty()) {
                 teamComponent = teamComponent.append(
-                        Component.text(team.alivePlayers().size() + "\uE881").color(NamedTextColor.GREEN)
+                        Component.text(team.getAlivePlayers().size() + "\uE881").color(NamedTextColor.GREEN)
                 );
             } else {
                 teamComponent = teamComponent.append(
@@ -126,7 +125,7 @@ public class TagSidebarManager extends GameSidebarManager {
             }
         } else {
             teamComponent = teamComponent.append(
-                    Component.text(team.players().size()).color(NamedTextColor.YELLOW).append(Component.text(gamemodeIconTeam).color(NamedTextColor.WHITE))
+                    Component.text(team.getPlayers().size()).color(NamedTextColor.YELLOW).append(Component.text(gamemodeIconTeam).color(NamedTextColor.WHITE))
             );
         }
 
@@ -148,7 +147,7 @@ public class TagSidebarManager extends GameSidebarManager {
         }
 
         if (statCycle != null) {
-            spectatorLeaderboardComponents = statCycle.getComponents(game.players());
+            spectatorLeaderboardComponents = statCycle.getComponents(game.getPlayers());
         }
 
         displayToEveryone.add(blankComponent());
@@ -165,8 +164,8 @@ public class TagSidebarManager extends GameSidebarManager {
         if (tagPlayer != null) {
 
             // Check if player's team is on team order on sidebar
-            if (tagPlayer.team() != null) {
-                TagTeam team = (TagTeam) tagPlayer.team();
+            if (tagPlayer.getTeam() != null) {
+                TagTeam team = (TagTeam) tagPlayer.getTeam();
                 if (teamOrderOnSidebar.containsKey(team)) {
 
                     int slot = teamOrderOnSidebar.get(team);

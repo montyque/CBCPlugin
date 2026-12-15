@@ -1,9 +1,9 @@
 package neonique.cbcplugin_new.gamemodes.rendezvous;
 
-import neonique.cbcplugin_new.core.CBCTeam;
+import neonique.cbcplugin_new.gamemodes._base.CBCTeam;
 import neonique.cbcplugin_new.gamemodes._base.PlayerStatObject;
 import neonique.cbcplugin_new.gamemodes._base.PostGameStats;
-import neonique.cbcplugin_new.core.CBCPlayer;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -33,7 +33,7 @@ public class RendezvousPostGameStats extends PostGameStats {
         this.game = game;
 
         // Sort players on statistics
-        playersList = game.players();
+        playersList = game.getPlayers();
 
         if (!playersList.isEmpty()) {
 
@@ -78,7 +78,7 @@ public class RendezvousPostGameStats extends PostGameStats {
         teamsByScore.sort(Comparator.comparingInt(RendezvousTeam::getScore));
         int i = 0; // Number used to track the amount of teams added to the component - this is used for the dashes between numbers
         for (RendezvousTeam team : teamsByScore) {
-            finalScore = finalScore.append(Component.text(team.getScore()).color(team.textColor()));
+            finalScore = finalScore.append(Component.text(team.getScore()).color(team.getColor()));
             i++;
             if (i != teamsByScore.size()) {
                 finalScore = finalScore.append(Component.text("-").color(NamedTextColor.WHITE));
@@ -139,9 +139,9 @@ public class RendezvousPostGameStats extends PostGameStats {
 
         // Adding lore fields
         List<Component> loreList = new ArrayList<>();
-        addLoreField(loreList, "Map", game.getMap().name(), NamedTextColor.GREEN);
+        addLoreField(loreList, "Map", game.getMap().getMapName(), NamedTextColor.GREEN);
         if (game.getWinner() != null) {
-            addLoreField(loreList, "Winner", game.getWinner().name(), game.getWinner().textColor());
+            addLoreField(loreList, "Winner", game.getWinner().getTeamName(), game.getWinner().getColor());
         }
 
         // Add final score to lore
@@ -149,7 +149,7 @@ public class RendezvousPostGameStats extends PostGameStats {
         int i = 0; // Number used to track the amount of teams added to the component - this is used for the dashes between numbers
         List<RendezvousTeam> teamsByScore = game.getTeamsByScore();
         for (RendezvousTeam team : teamsByScore) {
-            teamScoreLore = teamScoreLore.append(Component.text(team.getScore()).color(team.textColor()).decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE));
+            teamScoreLore = teamScoreLore.append(Component.text(team.getScore()).color(team.getColor()).decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE));
             i++;
             if (i != teamsByScore.size()) {
                 teamScoreLore = teamScoreLore.append(Component.text(" - ").color(NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE));
@@ -172,7 +172,7 @@ public class RendezvousPostGameStats extends PostGameStats {
         RendezvousTeam team = game.getTypedTeam(rawTeam);
 
         // Create item for team statistics
-        ItemStack teamItem = team.getIconItem().clone();
+        ItemStack teamItem = team.getItem().clone();
         ItemMeta teamItemMeta = teamItem.getItemMeta();
         List<Component> teamLoreList = new ArrayList<>();
 
@@ -181,7 +181,7 @@ public class RendezvousPostGameStats extends PostGameStats {
         int teamTotalKills = 0;
         int teamTotalEnemyRunnersKilled = 0;
         int teamTotalMoraleBoostsGiven = 0;
-        for (RendezvousPlayer player : team.players()) {
+        for (RendezvousPlayer player : team.getPlayers()) {
             teamTotalKills += player.getKills();
             teamTotalEnemyRunnersKilled += player.getEnemyRunnersKilled();
             teamTotalMoraleBoostsGiven += player.getMoraleBoostsGiven();
@@ -197,7 +197,7 @@ public class RendezvousPostGameStats extends PostGameStats {
         addLoreField(teamLoreList, "Runner Deaths", String.valueOf(team.getRunnerDeaths()), NamedTextColor.RED);
 
         // Get list of teams (this is converting the CBC players to Rendezvous players)
-        List<RendezvousPlayer> teamPlayersList = new ArrayList<>(team.players());
+        List<RendezvousPlayer> teamPlayersList = new ArrayList<>(team.getPlayers());
 
         addLoreBlankLine(teamLoreList);
 
@@ -214,17 +214,17 @@ public class RendezvousPostGameStats extends PostGameStats {
         if (!teamPlayersList.isEmpty()) {
             // Add team most kills and team most time alive
             RendezvousPlayer mostKillsPlayer = teamPlayersByKills.get(0);
-            addLoreField(teamLoreList, "Most Kills", mostKillsPlayer.name()
+            addLoreField(teamLoreList, "Most Kills", mostKillsPlayer.getName()
                     + " (" + mostKillsPlayer.getKills() + ")", NamedTextColor.GREEN);
 
             // Add team most kills and team most time alive
             RendezvousPlayer mostCheckpointsClearedPlayer = teamPlayersByCheckpointsCleared.get(0);
-            addLoreField(teamLoreList, "Most Checkpoints Cleared", mostCheckpointsClearedPlayer.name()
+            addLoreField(teamLoreList, "Most Checkpoints Cleared", mostCheckpointsClearedPlayer.getName()
                     + " (" + mostCheckpointsClearedPlayer.getCheckpointsCleared() + ")", NamedTextColor.GREEN);
 
             // Add team most kills and team most time alive
             RendezvousPlayer mostEnemyRunnersKilledPlayer = teamPlayersByEnemyRunnersKilled.get(0);
-            addLoreField(teamLoreList, "Most Enemy Runners Killed", mostEnemyRunnersKilledPlayer.name()
+            addLoreField(teamLoreList, "Most Enemy Runners Killed", mostEnemyRunnersKilledPlayer.getName()
                     + " (" + mostEnemyRunnersKilledPlayer.getEnemyRunnersKilled() + ")", NamedTextColor.GREEN);
         }
 
@@ -245,7 +245,7 @@ public class RendezvousPostGameStats extends PostGameStats {
         playerItemMeta.setOwningPlayer(player.getOfflinePlayer());
 
         playerItemMeta.displayName(
-                player.nameComponent().decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE)
+                player.getNameComponent().decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE)
         );
 
         List<Component> playerLoreList = new ArrayList<>();
@@ -298,7 +298,7 @@ public class RendezvousPostGameStats extends PostGameStats {
     public Inventory createInventoryGui (Player user) {
 
         return inventoryGuiGenerate(user, true,
-                new ArrayList<>(game.getTeams()), new ArrayList<>(game.players()));
+                new ArrayList<>(game.getTeams()), new ArrayList<>(game.getPlayers()));
 
     }
 

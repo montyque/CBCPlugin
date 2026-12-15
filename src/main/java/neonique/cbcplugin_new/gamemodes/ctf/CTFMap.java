@@ -1,11 +1,9 @@
 package neonique.cbcplugin_new.gamemodes.ctf;
 
-import neonique.cbcplugin_new.mechanics.DeathBorder;
-import neonique.cbcplugin_new.mechanics.DeathBorderShape;
-import neonique.cbcplugin_new.mapconfig.CBCMap;
+import neonique.cbcplugin_new.enums.DeathBorderShape;
+import neonique.cbcplugin_new.gamemodes._base.CBCMap;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.combat.CombatManager;
-import neonique.cbcplugin_new.util.VectorUtil;
+import neonique.cbcplugin_new.managers.CombatManager;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -24,10 +22,10 @@ public class CTFMap extends CBCMap {
     // Team bases
     private final boolean randomBases;
     private final boolean canMoveAtGameStart;
-    private Map<String, Vector> teamFlagsWithKeys;
+    private HashMap<String, Vector> teamFlagsWithKeys;
     private List<Vector> teamFlags;
-    private Map<String, List<Vector>> teamSpawnsWithKeys;
-    private List<List<Vector>> teamSpawns;
+    private HashMap<String, Set<Vector>> teamSpawnsWithKeys;
+    private List<Set<Vector>> teamSpawns;
 
     // Respawn timers
     private final HashMap<Integer, Integer> respawnTimes;
@@ -37,7 +35,7 @@ public class CTFMap extends CBCMap {
 
     // Sudden death variables
     private final boolean suddenDeathEnabled;
-    private DeathBorder.DeathBorderShape borderShape;
+    private DeathBorderShape borderShape;
     private int startingBorderRadius;
     private int finalBorderRadius;
     private int borderShrinkRate;
@@ -63,7 +61,7 @@ public class CTFMap extends CBCMap {
         randomBases = gamemodeYml.getBoolean("RandomBases");
         canMoveAtGameStart = gamemodeYml.getBoolean("CanMoveAtGameStart", false);
         if (randomBases) {
-            teamFlags = VectorUtil.blockStrListToVecList(gamemodeYml.getStringList("FlagLocations"));
+            teamFlags = getVectorListFromStrings(gamemodeYml.getStringList("FlagLocations"));
 
             teamSpawns = new ArrayList<>();
             List<?> rawSpawnsList = gamemodeYml.getList("BaseSpawns");
@@ -79,20 +77,20 @@ public class CTFMap extends CBCMap {
                         teamSpawnList.add(s);
                     }
                 }
-                teamSpawns.add(VectorUtil.blockStrListToVecList(teamSpawnList));
+                teamSpawns.add(getVectorSetFromStrings(teamSpawnList));
 
             }
 
         } else {
             assert gamemodeYml.getConfigurationSection("FlagLocations") != null;
-            teamFlagsWithKeys = VectorUtil.blockStrMapToVecMap(Objects.requireNonNull(gamemodeYml.getConfigurationSection("FlagLocations")).getValues(false));
+            teamFlagsWithKeys = getVectorHashMapFromStrings(Objects.requireNonNull(gamemodeYml.getConfigurationSection("FlagLocations")).getValues(false));
 
             teamSpawnsWithKeys = new HashMap<>();
             assert gamemodeYml.getConfigurationSection("BaseSpawns") != null;
             ConfigurationSection baseSpawnSection = gamemodeYml.getConfigurationSection("BaseSpawns");
             assert baseSpawnSection != null;
             for (String teamName : baseSpawnSection.getValues(false).keySet()) {
-                teamSpawnsWithKeys.put(teamName, VectorUtil.blockStrListToVecList(baseSpawnSection.getStringList(teamName)));
+                teamSpawnsWithKeys.put(teamName, getVectorSetFromStrings(baseSpawnSection.getStringList(teamName)));
             }
         }
 
@@ -108,7 +106,7 @@ public class CTFMap extends CBCMap {
         suddenDeathEnabled = gamemodeYml.getBoolean("SuddenDeathEnabled", false);
         System.out.println(suddenDeathEnabled);
         if (suddenDeathEnabled) {
-            borderShape = DeathBorder.DeathBorderShape.valueOf(gamemodeYml.getString("BorderShape", "CIRCLE"));
+            borderShape = DeathBorderShape.valueOf(gamemodeYml.getString("BorderShape", "CIRCLE"));
             startingBorderRadius = gamemodeYml.getInt("StartingBorderRadius", 120);
             finalBorderRadius = gamemodeYml.getInt("FinalBorderRadius", 15);
             borderShrinkRate = gamemodeYml.getInt("BorderShrinkRate", 12);
@@ -124,7 +122,7 @@ public class CTFMap extends CBCMap {
     public List<Location> getFlagLocations() {
         List<Location> flagLocations = new ArrayList<>();
         for (Vector flagLocation : teamFlags) {
-            flagLocations.add(new Location(getWorld(), flagLocation.getX(), flagLocation.getY(), flagLocation.getZ()));
+            flagLocations.add(new Location(this.getGameManager().getWorld(), flagLocation.getX(), flagLocation.getY(), flagLocation.getZ()));
         }
         return flagLocations;
     }
@@ -133,30 +131,30 @@ public class CTFMap extends CBCMap {
         HashMap<String, Location> flagLocations = new HashMap<>();
         for (String teamAssignedFlag : teamFlagsWithKeys.keySet()) {
             Vector vector = teamFlagsWithKeys.get(teamAssignedFlag);
-            flagLocations.put(teamAssignedFlag, new Location(getWorld(),
+            flagLocations.put(teamAssignedFlag, new Location(this.getGameManager().getWorld(),
                     vector.getX(), vector.getY(), vector.getZ()));
         }
         return flagLocations;
     }
 
-    public List<List<Location>> getBaseSpawns() {
-        List<List<Location>> spawnLocationList = new ArrayList<>();
-        for (List<Vector> spawnSet : teamSpawns) {
-            List<Location> spawnLocations = new ArrayList<>();
+    public List<Set<Location>> getBaseSpawns() {
+        List<Set<Location>> spawnLocationList = new ArrayList<>();
+        for (Set<Vector> spawnSet : teamSpawns) {
+            Set<Location> spawnLocations = new HashSet<>();
             for (Vector spawn : spawnSet) {
-                spawnLocations.add(new Location(getWorld(), spawn.getX(), spawn.getY(), spawn.getZ()));
+                spawnLocations.add(new Location(this.getGameManager().getWorld(), spawn.getX(), spawn.getY(), spawn.getZ()));
             }
             spawnLocationList.add(spawnLocations);
         }
         return spawnLocationList;
     }
 
-    public Map<String, List<Location>> getBaseSpawnsWithKeys() {
-        Map<String, List<Location>> spawnLocationMap = new HashMap<>();
+    public HashMap<String, Set<Location>> getBaseSpawnsWithKeys() {
+        HashMap<String, Set<Location>> spawnLocationMap = new HashMap<>();
         for (String teamName : teamSpawnsWithKeys.keySet()) {
-            List<Location> spawnLocations = new ArrayList<>();
+            Set<Location> spawnLocations = new HashSet<>();
             for (Vector spawn : teamSpawnsWithKeys.get(teamName)) {
-                spawnLocations.add(new Location(getWorld(), spawn.getX(), spawn.getY(), spawn.getZ()));
+                spawnLocations.add(new Location(this.getGameManager().getWorld(), spawn.getX(), spawn.getY(), spawn.getZ()));
             }
             spawnLocationMap.put(teamName, spawnLocations);
         }
@@ -183,7 +181,7 @@ public class CTFMap extends CBCMap {
         return suddenDeathEnabled;
     }
 
-    public DeathBorder.DeathBorderShape getBorderShape() {
+    public DeathBorderShape getBorderShape() {
         return borderShape;
     }
 

@@ -2,9 +2,10 @@ package neonique.cbcplugin_new.gamemodes.koth;
 
 import neonique.cbcplugin_new.CBCPlugin;
 import neonique.cbcplugin_new.managers.GameManager;
-import neonique.cbcplugin_new.combat.CombatManager;
-import neonique.cbcplugin_new.core.CBCPlayer;
-import neonique.cbcplugin_new.combat.tasks.TempImmunityTask;
+import neonique.cbcplugin_new.managers.CombatManager;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
+import neonique.cbcplugin_new.tasks.weapontasks.RespawnTimerTask;
+import neonique.cbcplugin_new.tasks.weapontasks.TempImmunityTask;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
@@ -53,7 +54,7 @@ public class KOTHPlayer extends CBCPlayer {
             killPts += HILL_KILL_PTS;
         }
 
-        if (kothPlayerKilled.team() == game.getPointControlTeam()) {
+        if (kothPlayerKilled.getTeam() == game.getPointControlTeam()) {
             killPts += HOLDER_KILL_PTS;
         }
 
@@ -67,9 +68,9 @@ public class KOTHPlayer extends CBCPlayer {
     public void playerAfterDeath (CBCPlayer playerKiller) {
 
         // If the player is online and has a team let them respawn
-        if (isOnline() && team() != null) {
+        if (isOnline() && getTeam() != null) {
             clearEffects();
-            if (!((KOTHTeam) team()).isOutOfGame()) {
+            if (!((KOTHTeam) getTeam()).isOutOfGame()) {
                 setRespawnTicks(80);
             }
         }
@@ -98,7 +99,7 @@ public class KOTHPlayer extends CBCPlayer {
         }
 
         // Teleport player to spawn point
-        teleportPlayerToSpawn(((KOTHTeam) team()).getPlayerSpawn());
+        teleportPlayerToSpawn(((KOTHTeam) getTeam()).getPlayerSpawn());
 
         playerRefresh();
     }

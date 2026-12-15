@@ -2,38 +2,35 @@ package neonique.cbcplugin_new.managers;
 
 import neonique.cbcplugin_new.CBCPlugin;
 import neonique.cbcplugin_new.cbcevents.CBCEventManager;
-import neonique.cbcplugin_new.combat.CombatManager;
-import neonique.cbcplugin_new.core.CBCGamemode;
-import neonique.cbcplugin_new.core.BaseGameCommands;
-import neonique.cbcplugin_new.core.Game;
-import neonique.cbcplugin_new.core.TeamGame;
-import neonique.cbcplugin_new.core.GameContext;
+import neonique.cbcplugin_new.enums.*;
+import neonique.cbcplugin_new.gamemodes.CBCGamemode;
+import neonique.cbcplugin_new.gamemodes.GameContext;
+import neonique.cbcplugin_new.gamemodes._base.BaseGameCommands;
+import neonique.cbcplugin_new.gamemodes._base.Game;
+import neonique.cbcplugin_new.gamemodes._base.TeamGame;
 import neonique.cbcplugin_new.gamemodes._base.PostGameStats;
-import neonique.cbcplugin_new.mapconfig.CBCMap;
-import neonique.cbcplugin_new.mapconfig.GamemodeMapData;
-import neonique.cbcplugin_new.mapconfig.MapLoader;
-import neonique.cbcplugin_new.mapconfig.MapMechanicLoader;
-import neonique.cbcplugin_new.practice.PracticeManager;
+import neonique.cbcplugin_new.gamemodes._base.CBCMap;
 import neonique.cbcplugin_new.scoreboard.CBCScoreboardManager;
 import neonique.cbcplugin_new.weapons.WeaponFactory;
-import neonique.cbcplugin_new.combat.weapons.WeaponType;
 import neonique.cbcplugin_new.weapons.presets.CreeperPreset;
 import neonique.cbcplugin_new.weapons.presets.FlamePreset;
+import neonique.cbcplugin_new.gameobjects.GamemodeOptions;
 import neonique.cbcplugin_new.weapons.presets.XbowPreset;
 import neonique.cbcplugin_new.listeners.GameJoinListener;
 import neonique.cbcplugin_new.listeners.GameLeaveListener;
 import neonique.cbcplugin_new.lobby.Lobby;
-import neonique.cbcplugin_new.core.CBCPlayer;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.title.Title;
 import org.bukkit.*;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import java.io.File;
 import java.util.*;
-import java.util.logging.Level;
 
 public class GameManager {
 
@@ -44,10 +41,6 @@ public class GameManager {
     public PracticeManager practiceManager;
     private final GlobalKillsManager globalKillsManager;
     private final ChatManager chatManager;
-
-    private final MapLoader mapLoader;
-    private final MapMechanicLoader mechanicLoader;
-
     private CBCEventManager eventManager = null;
 
     // Game state
@@ -55,13 +48,16 @@ public class GameManager {
     private final Lobby lobby;
 
     private HashMap<UUID, CBCPlayer> playerList;
-    private PlayerRegistry playerRegistry;
 
     private final UUID worldUUID;
 
+    // Gamemodes and classes
+    private LinkedHashMap<CBCGamemode, GamemodeOptions> gamemodes;
+
     // Loaded maps
-    private Map<String, CBCMap> loadedMaps;
-    private Map<CBCGamemode, Map<String, GamemodeMapData>> loadedGamemodeMaps;
+    private HashMap<Integer, CBCGamemode> gamemodeToIntList;
+    private HashMap<CBCGamemode, List<CBCMap>> gamemodeAndMapList;
+    private HashMap<String, CBCMap> practiceMaps;
 
     // Image file paths
     private HashMap<CBCGamemode, HashMap<String, String>> gamemodeMapImageFiles = new HashMap<>();
@@ -69,8 +65,8 @@ public class GameManager {
     // Other statistics
     private PostGameStats lastGameStats = null;
 
-    private Game<?> currentGame = null;
-    private Game<?> lastGame = null;
+    private Game<?, ?> currentGame = null;
+    private Game<?, ?> lastGame = null;
     private BaseGameCommands gameCommands = null;
 
     // Join and leave listeners
@@ -103,15 +99,11 @@ public class GameManager {
         worldUUID = Objects.requireNonNull(Bukkit.getWorld("world")).getUID();
 
         // Create managers
-        mechanicLoader = new MapMechanicLoader();
-        mapLoader = new MapLoader(this, mechanicLoader, CBCPlugin.getPlugin().getLogger());
-
         combatManager = new CombatManager(this);
         practiceManager = new PracticeManager(this, combatManager);
         chatManager = new ChatManager(this);
         globalKillsManager = new GlobalKillsManager();
         cbcScoreboardManager = new CBCScoreboardManager(Bukkit.getScoreboardManager());
-        playerRegistry = new PlayerRegistry();
 
         gameState = GameState.DISABLED;
         lobby = new Lobby(this);
@@ -128,59 +120,223 @@ public class GameManager {
 
     public void loadMaps () {
 
-        File pluginFolder = CBCPlugin.getPlugin().getDataFolder();
-        File mapFolder = new File(pluginFolder, "maps");
-        if (!mapFolder.exists()) {
-            mapFolder.mkdir();
-            loadedMaps = Map.of();
-            loadedGamemodeMaps = Map.of();
+        CBCPlugin.getPlugin().getLogger().info("\nLoading maps...");
+
+        // Setup hashmaps
+        gamemodeAndMapList = new HashMap<>();
+        gamemodeToIntList = new HashMap<>();
+        gamemodeMapImageFiles = new HashMap<>();
+
+        // Add gamemodes and their ids
+        gamemodes = new LinkedHashMap<>();
+
+        // CAPTURE THE FLAG GAMEMODE
+        gamemodes.put(CBCGamemode.CTF, new GamemodeOptions(CBCGamemode.CTF, "ctf",
+                "Capture The Flag", true, 2, 4));
+
+        // SHOWDOWN GAMEMODE
+        gamemodes.put(CBCGamemode.SHOWDOWN, new GamemodeOptions(CBCGamemode.SHOWDOWN, "showdown",
+                "Showdown", true, 2, 8));
+
+        // HOLD THE GOLD GAMEMODE
+        gamemodes.put(CBCGamemode.HOLDTHEGOLD, new GamemodeOptions(CBCGamemode.HOLDTHEGOLD, "holdthegold",
+                "Hold The Gold", true, 2, 8));
+
+        // TEAM DEATHMATCH GAMEMODE
+        gamemodes.put(CBCGamemode.TDM, new GamemodeOptions(CBCGamemode.TDM, "tdm",
+                "Team Deathmatch", true, 2, 8));
+
+        // RENDEZVOUS GAMEMODE
+        gamemodes.put(CBCGamemode.RENDEZVOUS, new GamemodeOptions(CBCGamemode.RENDEZVOUS, "rendezvous",
+                "Rendezvous", true, 2, 8));
+
+        // CROSSBOW TAG GAMEMODE
+        gamemodes.put(CBCGamemode.CBCTAG, new GamemodeOptions(CBCGamemode.CBCTAG, "cbctag",
+                "Crossbow Tag", true, 2, 8));
+
+        // CROSSBOW TAG GAMEMODE
+        gamemodes.put(CBCGamemode.KOTH, new GamemodeOptions(CBCGamemode.KOTH, "koth",
+                "King Of The Hill", true, 1, 8));
+
+        // FLAG RUSH GAMEMODE
+        /* gamemodes.put(CBCGamemode.FLAGRUSH, new GamemodeOptions(CBCGamemode.FLAGRUSH, "flagrush",
+                "Flag Rush", true, 2, 4))*/;
+
+        // THROWDOWN GAMEMODE
+        gamemodes.put(CBCGamemode.THROWDOWN, new GamemodeOptions(CBCGamemode.THROWDOWN, "throwdown",
+                "Throwdown", false, 1));
+
+        // KILLIMINATION GAMEMODE
+        gamemodes.put(CBCGamemode.KMATION, new GamemodeOptions(CBCGamemode.KMATION, "kmation",
+                "Killimination", false, 1));
+
+        // ASSASSIN GAMEMODE
+        gamemodes.put(CBCGamemode.ASSASSIN, new GamemodeOptions(CBCGamemode.ASSASSIN, "assassin",
+                "Assassin", false, 3));
+
+        for (CBCGamemode gamemode : gamemodes.keySet()) {
+            gamemodeToIntList.put(gamemode.gamemodeNum(), gamemode);
+        }
+
+        // ********************************************
+        // Import gamemodes and maps from files
+        // Attempt to find generic maps file
+        File baseMapFolderFile = new File(plugin.getDataFolder(), "maps");
+        // Attempt to make this a directory
+        if (!baseMapFolderFile.exists()) {
+            boolean folderMade = baseMapFolderFile.mkdir();
             return;
         }
 
-        loadedMaps = mapLoader.loadMapsFromDirectory(mapFolder);
-
-        try {
-            loadedMaps = mapLoader.loadMapsFromDirectory(mapFolder);
-            CBCPlugin.getPlugin().getLogger().info(
-                    "Successfully loaded " + loadedMaps.size() + " maps!"
-            );
-        } catch (IllegalArgumentException e) {
-            CBCPlugin.getPlugin().getLogger().log(Level.WARNING,
-                    "Failure occurred while attempting to load base CBC maps", e);
-        }
-
-        File gamemodeFolderFile = new File(pluginFolder, "gamemodes");
-        if (!mapFolder.exists()) {
-            mapFolder.mkdir();
-            loadedMaps = Map.of();
-            loadedGamemodeMaps = Map.of();
+        File gamemodeMasterFolderFile = new File(plugin.getDataFolder(), "gamemodes");
+        // Attempt to make this a directory
+        if (!gamemodeMasterFolderFile.exists()) {
+            boolean folderMade = gamemodeMasterFolderFile.mkdir();
             return;
         }
 
-        // Load gamemodes
-        loadGamemode(CBCGamemode.CTF, gamemodeFolderFile);
+        // Go through each gamemode
+        for (CBCGamemode gamemode : CBCGamemode.values()) {
+            String gamemodeId = gamemodes.get(gamemode).getGamemodeId();
+            if (gamemodeId == null) continue;
 
-    }
+            // Search for folder in the "gamemodes" folder named after the gamemode
+            File gamemodeFolderFile = new File(gamemodeMasterFolderFile, gamemodeId);
 
-    public void loadGamemode (CBCGamemode gamemode, File parentGamemodeFolderFile) {
+            if (!gamemodeFolderFile.exists()) {
+                // Folder does not exist, therefore one will be created
+                createDirectoryAttempt(gamemodeFolderFile);
+                continue;
+            }
 
-        File gamemodeFolder = new File(parentGamemodeFolderFile, gamemode.name().toLowerCase());
-        if (!gamemodeFolder.exists()) return;
+            // Folder does exist, therefore search in the gamemode folder for the "maps" folder
+            File gamemodeMapsFolderFile = new File(gamemodeFolderFile, "maps");
+            if (!gamemodeMapsFolderFile.exists()) {
+                // Folder does not exist, therefore one will be created
+                createDirectoryAttempt(gamemodeMapsFolderFile);
+                continue;
+            }
 
-        try {
+            // Go through all files in the maps folder
+            // Find all .yml files in maps directory
+            File[] mapFiles = gamemodeMapsFolderFile.listFiles((dir, name) -> name.endsWith(".yml"));
+            if (mapFiles == null) {
+                CBCPlugin.getPlugin().getLogger().warning("Could not find files in " + gamemodeMapsFolderFile.getPath());
+                continue;
+            }
 
-            Map<String, GamemodeMapData> gamemodeMaps = mapLoader.loadGamemodeMapsFromDirectory(gamemode,
-                    loadedMaps, gamemodeFolder);
-            loadedGamemodeMaps.put(gamemode, gamemodeMaps);
-            CBCPlugin.getPlugin().getLogger().info(
-                    "Successfully loaded " + loadedMaps.size() + " maps for gamemode " + gamemode.name() + "!"
-            );
+            CBCPlugin.getPlugin().getLogger().info(mapFiles.length + " files found in " + gamemodeMapsFolderFile.getPath());
+            // Iterate through each yml file
+            List<CBCMap> mapList = new ArrayList<>();
+            for (File mapFile : mapFiles) {
+                YamlConfiguration ymlMapConfig = YamlConfiguration.loadConfiguration(mapFile); // Get YAML config object
+                CBCMap mapObject = null;
+                String mapId;
 
-        } catch (IllegalArgumentException e) {
-            CBCPlugin.getPlugin().getLogger().log(Level.WARNING,
-                    "Failure occurred while attempting to load " + gamemode.name() + " CBC maps", e);
+                // Check if ymlMapConfig has the correct keys for the selected gamemode
+                if (!CBCMap.isYmlInvalidGamemodeMap(ymlMapConfig, gamemode)) {
+                    CBCPlugin.getPlugin().getLogger().warning(mapFile.getName() + " is not a valid " + gamemode.toString() + " map");
+                    continue;
+                }
+
+                mapId = ymlMapConfig.getString("MapId");
+
+
+                if (mapId == null) {
+                    CBCPlugin.getPlugin().getLogger().warning("Could not find map id for file " + mapFile.getName());
+                    continue;
+                }
+
+                // Find base map yml config in the maps folder
+                File baseMapYml = new File(baseMapFolderFile, mapId + ".yml");
+                if (!baseMapYml.exists()) {
+                    CBCPlugin.getPlugin().getLogger().warning("Could not find base map file for map " + mapId);
+                    continue;
+                }
+                if (!baseMapYml.getName().endsWith(".yml")) {
+                    CBCPlugin.getPlugin().getLogger().warning("Could not find base map file with filetype yml for map" + mapId);
+                    continue;
+                }
+                YamlConfiguration baseYmlMapConfig = YamlConfiguration.loadConfiguration(baseMapYml);
+                if (CBCMap.isYmlInvalidMap(baseYmlMapConfig)) {
+                    CBCPlugin.getPlugin().getLogger().warning("Base map file for map " + mapId + " is not valid");
+                    continue;
+                }
+
+                // Create map object
+                try {
+                    mapObject = CBCMap.createMap(gamemode, baseYmlMapConfig, ymlMapConfig, this, this.combatManager);
+                } catch (Exception e) {
+                    CBCPlugin.getPlugin().getLogger().warning("Exception raised when loading map " + mapId + " for gamemode " + gamemodeId + ": ");
+                }
+
+                if (mapObject == null) continue;
+
+                mapList.add(mapObject);
+            }
+            gamemodeAndMapList.put(gamemode, mapList);
+            CBCPlugin.getPlugin().getLogger().info("Loaded " + mapList.size() + " maps for '" + gamemodeId + "'");
         }
 
+        // Loading practice maps
+        CBCPlugin.getPlugin().getLogger().info("\nLoading practice maps...");
+        practiceMaps = new HashMap<>();
+        for (File mapFile : Objects.requireNonNull(baseMapFolderFile.listFiles((dir, name) -> name.endsWith(".yml")))) {
+            CBCMap mapObject;
+
+            // Find base map yml config in the maps folder
+            YamlConfiguration baseYmlMapConfig = YamlConfiguration.loadConfiguration(mapFile);
+            if (CBCMap.isYmlInvalidMap(baseYmlMapConfig)) {
+                CBCPlugin.getPlugin().getLogger().warning("Base map file is not valid for file " + mapFile.getName());
+                continue;
+            }
+
+            try {
+                mapObject = new CBCMap(baseYmlMapConfig, this, combatManager);
+            } catch (Exception e) {
+                CBCPlugin.getPlugin().getLogger().warning(
+                        "Could not load practice map for file " + mapFile.getName()
+                );
+                continue;
+            }
+
+            if (!mapObject.isPracticeMap()) {
+                continue;
+            }
+
+            practiceMaps.put(mapObject.getMapId(), mapObject);
+        }
+        CBCPlugin.getPlugin().getLogger().info("Loaded " + practiceMaps.size() + " practice maps.");
+
+        // Load image file names from yml file
+        File gamemodeMapImageFilesYaml = new File(plugin.getDataFolder(), "gamemodemapimagefiles.yml");
+
+        if (gamemodeMapImageFilesYaml.exists()) {
+            YamlConfiguration gamemodeMapImageFilesConfig = YamlConfiguration.loadConfiguration(gamemodeMapImageFilesYaml);
+            // Go through all gamemodes
+            for (CBCGamemode gamemode : gamemodes.keySet()) {
+                GamemodeOptions gamemodeOptions = gamemodes.get(gamemode);
+                String gamemodeId = gamemodeOptions.getGamemodeId();
+
+                ConfigurationSection gamemodeConfigSection = gamemodeMapImageFilesConfig.getConfigurationSection(gamemodeId);
+                if (gamemodeConfigSection == null) continue;
+                if (!gamemodeAndMapList.containsKey(gamemode)) continue;
+
+                // Key is the map Id, value is the file name
+                HashMap<String, String> gamemodeMapFileNames = new HashMap<>();
+
+                for (CBCMap map : gamemodeAndMapList.get(gamemode)) {
+                    String imageFileName = gamemodeConfigSection.getString(map.getMapId());
+                    if (imageFileName == null) continue;
+                    gamemodeMapFileNames.put(map.getMapId(), imageFileName);
+                }
+
+                // Add file names from this gamemode into the main hashmap
+                gamemodeMapImageFiles.put(gamemode, gamemodeMapFileNames);
+            }
+        }
+
+        CBCPlugin.getPlugin().getLogger().info("Finished loading gamemodes and maps.");
     }
 
     public void openPractice (CBCMap map) {
@@ -197,23 +353,30 @@ public class GameManager {
         return practiceManager.getMap();
     }
 
-    public void startGame (CBCGamemode gamemode, GameContext context) {
+    public void startGame (CBCGamemode gamemode, CBCMap map) {
 
         // If the practice arena is active close it
         if (practiceManager.isEnabled()) {
             practiceManager.disable();
         }
 
+        HashMap<String, Boolean> boolVars = lobby.getBoolVars();
+        HashMap<String, Integer> intVars = lobby.getIntVars();
+        HashMap<String, String> stringVars = lobby.getStringVars();
+
         // Set game state to ACTIVE
         this.gameState = GameState.ACTIVE;
+
+        // Load the chunks of the map
+        map.loadMapChunks(true);
 
         // Start the game depending on the gamemode
         try {
 
             cbcScoreboardManager.activate();
-
-            currentGame = gamemode.newGameInstance(this);
-            currentGame.setupGame(context);
+            currentGame = gamemode.getGame(this);
+            GameContext ctx = new GameContext(map, lobby.getTeams(), lobby.getLobbyPlayersPlayingAndOnline(), boolVars, intVars, stringVars);
+            currentGame.setupGame(ctx);
             gameCommands = currentGame.getGameCommands();
 
             // Set weapon presets
@@ -223,8 +386,6 @@ public class GameManager {
             weaponFactory.setXbowVar((XbowPreset) lobby.getWeaponPreset(WeaponType.XBOW));
             lobby.putTeamOverridesPresetsIntoWeaponManager();
 
-            playerRegistry.bind(currentGame);
-
         } catch (Exception e) {
 
             e.printStackTrace();
@@ -232,7 +393,7 @@ public class GameManager {
 
             // Attempt to reset games
             try {
-                currentGame.stop();
+                currentGame.resetGame();
             } catch (Exception ignore) {}
 
             currentGame = null;
@@ -281,23 +442,25 @@ public class GameManager {
         // If event is active and game is counted as an event game, run end game function
         if (isCBCEventActive()) {
             if (eventManager.isLastGameEventGame()) {
-                if (currentGame instanceof TeamGame<?, ?> eventGame) {
+                if (currentGame instanceof TeamGame<?, ?, ?> eventGame) {
                     eventManager.eventGameEnded(eventGame);
                 }
             }
         }
 
+        // Clear player list
+        resetPlayerList();
+
         // Clear chat settings
         chatManager.clearChatManager();
 
         // Reset the game
-        currentGame.stop();
-        playerRegistry.clear();
+        currentGame.resetGame();
 
         // Setup lobby
         startLobby();
 
-        Game<?> game = currentGame;
+        Game<?, ?> game = currentGame;
         lastGame = currentGame;
 
         // No more game
@@ -305,7 +468,7 @@ public class GameManager {
         gameCommands = null;
 
         // Restore teams if the game is a team game
-        if (game instanceof TeamGame<?, ?> teamGame) {
+        if (game instanceof TeamGame<?, ?, ?> teamGame) {
             // Check if teams should be restored
             if (teamGame.isRestoreTeamsAfterGame()) {
                 lobby.restoreTeams(teamGame.getPlayersTeamIds());
@@ -314,7 +477,7 @@ public class GameManager {
 
         // Update global kills
         if (game.isGlobalKillsEnabled()) {
-            globalKillsManager.addPlayersKills(game.players());
+            globalKillsManager.addPlayersKills(game.getPlayers());
         }
     }
 
@@ -352,19 +515,16 @@ public class GameManager {
         return Bukkit.getWorld(worldUUID);
     }
 
-    public List<CBCGamemode> getLoadedGamemodes () {
-        return loadedGamemodeMaps.entrySet().stream()
-                .filter(e -> !e.getValue().isEmpty())
-                .map(Map.Entry::getKey)
-                .toList();
+    public LinkedHashMap<CBCGamemode, GamemodeOptions> getGamemodes() {
+        return gamemodes;
     }
 
-    public Optional<GamemodeMapData> getGamemodeMapWithId (CBCGamemode gamemode, String mapId) {
-        return Optional.ofNullable(loadedGamemodeMaps.getOrDefault(gamemode, Map.of()).get(mapId));
+    public HashMap<CBCGamemode, List<CBCMap>> getGamemodeAndMapList() {
+        return gamemodeAndMapList;
     }
 
-    public List<GamemodeMapData> getGamemodeMaps (CBCGamemode gamemode) {
-        return List.copyOf(loadedGamemodeMaps.getOrDefault(gamemode, Map.of()).values());
+    public HashMap<Integer, CBCGamemode> getGamemodeToIntegerList() {
+        return gamemodeToIntList;
     }
 
     public boolean hasPlayer (Player player) {
@@ -383,14 +543,13 @@ public class GameManager {
         }
 
         return alivePlayers;
-
     }
 
     public CBCPlayer getPlayer(Player player) {
         return this.playerList.getOrDefault(player.getUniqueId(), null);
     }
 
-    public Game<?> getCurrentGame() {
+    public Game<?, ?> getCurrentGame() {
         return currentGame;
     }
 
@@ -595,7 +754,7 @@ public class GameManager {
         else return (eventManager.getNextGameNum() <= CBCEventManager.getGameAmount() + 1);
     }
 
-    public Game<?> getLastGame() {
+    public Game<?, ?> getLastGame() {
         return lastGame;
     }
 
@@ -605,13 +764,5 @@ public class GameManager {
 
     public CombatManager getCombatManager() {
         return combatManager;
-    }
-
-    public PlayerRegistry getPlayerRegistry() {
-        return playerRegistry;
-    }
-
-    public MapMechanicLoader mechanicLoader() {
-        return mechanicLoader;
     }
 }

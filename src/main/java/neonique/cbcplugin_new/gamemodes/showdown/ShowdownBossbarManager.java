@@ -1,7 +1,7 @@
 package neonique.cbcplugin_new.gamemodes.showdown;
 
-/*
 import neonique.cbcplugin_new.managers.GameBossBarManager;
+import neonique.cbcplugin_new.playerclasses.CBCPlayer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.attribute.Attribute;
@@ -10,9 +10,8 @@ import org.bukkit.entity.Player;
 
 import java.util.Collection;
 
-import static neonique.cbcplugin_new.resourcepack.ResourcePackManager.smallText;*/
+import static neonique.cbcplugin_new.resourcepack.ResourcePackManager.smallText;
 
-/*
 public class ShowdownBossbarManager extends GameBossBarManager {
 
     private final ShowdownGame game;
@@ -37,7 +36,7 @@ public class ShowdownBossbarManager extends GameBossBarManager {
         if (game.getRoundWinner() != null) {
             // Round has ended, show round winner
             ShowdownTeam roundWinner = game.getRoundWinner();
-            roundInfo = roundInfo.append(smallText(" \uE000 " + roundWinner.name() + " WIN").color(roundWinner.textColor()));
+            roundInfo = roundInfo.append(smallText(" \uE000 " + roundWinner.getTeamName() + " WIN").color(roundWinner.getColor()));
         }
         else {
             if (game.isSuddenDeath()) {
@@ -81,7 +80,7 @@ public class ShowdownBossbarManager extends GameBossBarManager {
 
             Component teamComponent = Component.text("");
 
-            Collection<ShowdownPlayer> players = team.players();
+            Collection<ShowdownPlayer> players = team.getPlayers();
 
             for (ShowdownPlayer player : players) {
 
@@ -103,10 +102,10 @@ public class ShowdownBossbarManager extends GameBossBarManager {
                 // Create component
                 Component playerComponent;
                 if (game.isRoundStartCountdown()) {
-                    playerComponent = getPlayerHeadDisplay(player, healthDec, player.isOnline(), team.textColor());
+                    playerComponent = getPlayerHeadDisplay(player, healthDec, player.isOnline(), team.getColor());
                 }
                 else {
-                    playerComponent = getPlayerHeadDisplay(player, healthDec, player.isAlive(), team.textColor());
+                    playerComponent = getPlayerHeadDisplay(player, healthDec, player.isAlive(), team.getColor());
                 }
 
                 teamComponent = teamComponent.append(playerComponent);
@@ -126,4 +125,3 @@ public class ShowdownBossbarManager extends GameBossBarManager {
     }
 
 }
-*/

@@ -1,9 +1,10 @@
 package neonique.cbcplugin_new.gamemodes.tdm;
 
-import neonique.cbcplugin_new.core.CBCTeam;
-import neonique.cbcplugin_new.core.TeamLike;
+import neonique.cbcplugin_new.gamemodes._base.CBCTeam;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 import java.util.*;
 
@@ -14,18 +15,19 @@ public class TDMTeam extends CBCTeam<TDMPlayer> {
     private int kills = 0;
 
     // Spawns
-    private List<Location> spawns;
+    private Set<Location> spawns;
 
     // Placement
     int placement = 1;
     boolean tied = true;
 
-    public TDMTeam (TDMGame game, TeamLike originalTeam, String teamIdNum) {
-        super(originalTeam, teamIdNum);
+    public TDMTeam(TDMGame game, String teamId, String teamIdNum, String teamName, NamedTextColor teamColor,
+                   String prefix, ItemStack item, ItemStack glassHead) {
+        super(teamId, teamIdNum, teamName, teamColor, prefix, item, glassHead);
         this.game = game;
     }
 
-    public void setSpawns(List<Location> spawns) {
+    public void setSpawns(Set<Location> spawns) {
         this.spawns = spawns;
     }
 
@@ -44,7 +46,7 @@ public class TDMTeam extends CBCTeam<TDMPlayer> {
         return kills;
     }
 
-    public List<Location> getSpawns() {
+    public Set<Location> getSpawns() {
         return spawns;
     }
 
@@ -72,7 +74,7 @@ public class TDMTeam extends CBCTeam<TDMPlayer> {
     }
 
     public List<TDMPlayer> sortPlayersByKills () {
-        List<TDMPlayer> playerList = new ArrayList<>(players());
+        List<TDMPlayer> playerList = new ArrayList<>(getPlayers());
         playerList.sort(Comparator.comparingInt(TDMPlayer::getKills).reversed());
         return playerList;
     }

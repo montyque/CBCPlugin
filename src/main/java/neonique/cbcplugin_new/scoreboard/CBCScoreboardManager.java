@@ -2,7 +2,6 @@ package neonique.cbcplugin_new.scoreboard;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.megavex.scoreboardlibrary.api.ScoreboardLibrary;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.scoreboard.*;
@@ -16,19 +15,19 @@ public class CBCScoreboardManager {
 
     private static CBCScoreboardManager instance;
 
-    private final ScoreboardManager scoreboardManager;
+    private ScoreboardManager scoreboardManager;
+
     private final Scoreboard mainScoreboard;
 
     private Map<String, CBCScoreboardTeam> teams;
     private final Map<UUID, Scoreboard> playerScoreboards;
 
     public CBCScoreboardManager (ScoreboardManager scoreboardManager) {
+
         this.scoreboardManager = scoreboardManager;
 
         mainScoreboard = scoreboardManager.getMainScoreboard();
         mainScoreboard.getTeams();
-
-        teams = new HashMap<>();
         playerScoreboards = new HashMap<>();
 
         instance = this;
@@ -84,7 +83,7 @@ public class CBCScoreboardManager {
     }
 
     public void syncTeam (CBCScoreboardTeam team) {
-        if (!teams.containsKey(team.name())) return;
+        if (!teams.containsKey(team.name())) throw new IllegalArgumentException("Team with id " + team + " not registered in scoreboard manager");
         getAllScoreboards().forEach(team::syncToScoreboard);
     }
 
@@ -107,6 +106,7 @@ public class CBCScoreboardManager {
         UUID playerUUID = player.getUniqueId();
         Scoreboard newScoreboard = scoreboardManager.getNewScoreboard();
 
+        player.setScoreboard(newScoreboard);
         playerScoreboards.put(playerUUID, newScoreboard);
 
         // Register teams on main scoreboard to client scoreboard
