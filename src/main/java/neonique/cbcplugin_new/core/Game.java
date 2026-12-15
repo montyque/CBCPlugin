@@ -3,6 +3,7 @@ package neonique.cbcplugin_new.core;
 import neonique.cbcplugin_new.CBCPlugin;
 import neonique.cbcplugin_new.combat.CombatSession;
 import neonique.cbcplugin_new.combat.DeathCause;
+import neonique.cbcplugin_new.commands.gameutil.GameCommands;
 import neonique.cbcplugin_new.hud.SidebarProvider;
 import neonique.cbcplugin_new.mapconfig.CBCMap;
 import neonique.cbcplugin_new.resourcepack.ResourcePackFont;
@@ -39,7 +40,7 @@ public abstract class Game<P extends CBCPlayer> implements PlayerSession<P>, For
     private final World world;
     private final CombatSession combatSession;
 
-    private BaseGameCommands gameCommands;
+    private final GameCommands commands;
 
     private final Map<UUID, P> playerList = new HashMap<>();
     private final Set<UUID> spectatorUUIDs = new HashSet<>();
@@ -56,6 +57,7 @@ public abstract class Game<P extends CBCPlayer> implements PlayerSession<P>, For
         this.scoreboardManager = ctx.scoreboardManager();
         this.world = ctx.world();
         this.combatSession = new CombatSession(plugin, world, scoreboardManager, this);
+        this.commands = commandsInstance();
     }
 
     public abstract CBCGamemode getGamemode ();
@@ -74,6 +76,14 @@ public abstract class Game<P extends CBCPlayer> implements PlayerSession<P>, For
         sidebarManager = manager;
         sidebarManager.setProvider(sidebarProvider());
         sidebarManager.activate();
+    }
+
+    public GameCommands commandsInstance () {
+        return new GameCommands(this);
+    }
+
+    public GameCommands commands () {
+        return commands;
     }
 
     public SidebarProvider sidebarProvider () {
@@ -162,17 +172,6 @@ public abstract class Game<P extends CBCPlayer> implements PlayerSession<P>, For
                 .font(ResourcePackFont.SMALL_5X5.getFontKey())
                 .build();
 
-    }
-
-    public BaseGameCommands getGameCommands() {
-        if (gameCommands == null) {
-            return new BaseGameCommands(this);
-        }
-        return gameCommands;
-    }
-
-    public void setGameCommands(BaseGameCommands gameCommands) {
-        this.gameCommands = gameCommands;
     }
 
     public List<P> players() {

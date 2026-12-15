@@ -32,7 +32,6 @@ public class MapDataArgumentParser<M extends MapData> implements CustomArgument.
     @Override
     public M apply(CustomArgument.CustomArgumentInfo<String> info) throws CustomArgument.CustomArgumentException {
 
-        CBCPlugin.getPlugin().getLogger().info("help");
         Map<String, M> maps = mapSupplier.apply(info.previousArgs());
         String input = info.input();
 

@@ -125,8 +125,8 @@ public enum DeathCause {
                     location.getX(), location.getY(), location.getZ());
             audience.playSound(Sound.sound(org.bukkit.Sound.ENTITY_LIGHTNING_BOLT_IMPACT, Sound.Source.PLAYER, 3, 1),
                     location.getX(), location.getY(), location.getZ());
-            location.getWorld().spawnParticle(Particle.INSTANT_EFFECT, location.clone().add(0, 1, 0), 
-                    80, 0.5, 0.5, 0.5, 0.5);
+            location.getWorld().spawnParticle(Particle.INSTANT_EFFECT, location.clone().add(0, 1, 0),
+                    80, 0, 1, 0, 1, new Particle.Spell(Color.WHITE, 1));
         }
     },
     
