@@ -37,12 +37,7 @@ public class CBCPlayer implements TeamPlayerLike, ForwardingAudience {
     private final UUID playerUUID;
     private final CombatContext combatContext;
 
-    private int kills;
-    private int deaths;
-    private int killStreak = 0;
-    private int maxKillStreak = 0;
-    private int multiKill = 0;
-    private int lastKillTime = 0;
+    private final PlayerStatTracker playerStatTracker = new PlayerStatTracker();
     private int gamePoints = 0;
 
     // Team variables
@@ -267,29 +262,17 @@ public class CBCPlayer implements TeamPlayerLike, ForwardingAudience {
     }
 
     public void playerKill () {
-
-        this.kills++;
-        this.killStreak++;
-
-        if (killStreak > maxKillStreak) {
-            maxKillStreak = killStreak;
-        }
-
-        updateMultiKill();
-        multiKill++;
-        this.lastKillTime = combatContext.timer();
-
+        updateStatsOnKill();
         if (isOnline()) {
             Player player = getPlayer();
             addHealing(6);
             player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 200, 1);
         }
-
     }
 
     public void playerDie () {
 
-        this.deaths++;
+        updateStatsOnDeath();
         this.alive = false;
 
         // Reset variables
@@ -298,71 +281,42 @@ public class CBCPlayer implements TeamPlayerLike, ForwardingAudience {
         lastPlayerHitBy = null;
         timeDamaged.clear();
 
-        entityDeath();
+        if (isOnline()) {
+            entityDeath();
+        }
 
     }
 
     public void entityDeath () {
-
-        if (isOnline()) {
-            Player player = getPlayer();
-            for (PotionEffect effect : getPlayer().getActivePotionEffects()) {
-                if (effect.getType() != PotionEffectType.NIGHT_VISION) getPlayer().removePotionEffect(effect.getType());
-            }
-            player.setGameMode(GameMode.SPECTATOR);
-            player.getInventory().clear();
-            player.setLevel(0);
-            player.setExp(0);
-            player.updateInventory();
-            player.sendActionBar(Component.space());
+        Player player = getPlayer();
+        for (PotionEffect effect : getPlayer().getActivePotionEffects()) {
+            if (effect.getType() != PotionEffectType.NIGHT_VISION) getPlayer().removePotionEffect(effect.getType());
         }
-
+        player.setGameMode(GameMode.SPECTATOR);
+        player.getInventory().clear();
+        player.setLevel(0);
+        player.setExp(0);
+        player.updateInventory();
+        player.sendActionBar(Component.space());
     }
 
-    public void playerKillStreakEnd () {
-        this.killStreak = 0;
+    public void updateStatsOnKill () {
+        playerStatTracker.onKill(combatContext.timer());
     }
 
-    public void playerAfterDeath (CBCPlayer playerKiller) {
-        killStreak = 0;
-        multiKill = 0;
+    public void updateStatsOnDeath () {
+        playerStatTracker.onDeath();
     }
 
+    public PlayerStats getPlayerStats () {
+        return playerStatTracker.snapshot();
+    }
+
+    @Deprecated
+    public void playerAfterDeath (CBCPlayer playerKiller) {}
+
+    @Deprecated
     public void playerAfterKill(CBCPlayer playerKilled) {}
-
-    public void playerKillTitle (CBCPlayer playerKilled, DeathCause directDeathCause) {
-
-        // Set player's title
-        if (isOnline()) {
-
-            Player player = getPlayer();
-            Component titleComponent = Component.text("");
-            String multiKillShow = "";
-
-            if (multiKill == 2) {
-                multiKillShow = "II ";
-            } else if (multiKill == 3) {
-                multiKillShow = "III ";
-            } else if (multiKill == 4) {
-                multiKillShow = "IV ";
-            } else if (multiKill >= 5) {
-                multiKillShow = "V ";
-            }
-
-            TextColor color = playerKilled.nameColor();
-
-            Component deathCauseIcon = directDeathCause.deathIconComponent(playerKilled, this);
-
-            Component subtitle = smallText(multiKillShow).color(NamedTextColor.AQUA).append(
-                    deathCauseIcon
-            ).append(Component.space()).append(
-                    playerKilled.nameComponent(ResourcePackFont.DEFAULT)
-            );
-
-            Title killTitle = Title.title(titleComponent, subtitle, Title.Times.times(Duration.ofMillis(0), Duration.ofMillis(2000), Duration.ofMillis(500)));
-            player.showTitle(killTitle);
-        }
-    }
 
     // This is used to compound healing - e.g. if a player already has the effect make the duration last longer
     public void addHealing (int healthPoints) {
@@ -412,15 +366,6 @@ public class CBCPlayer implements TeamPlayerLike, ForwardingAudience {
                 50, 0, 1, 0, 1, new Particle.Spell(Color.fromRGB(nameColor().value()), 1));
     }
 
-    public void decrementLastPlayerHit() {
-        if (lastPlayerHitByReset > 0) {
-            lastPlayerHitByReset--;
-            if (lastPlayerHitByReset == 0) {
-                lastPlayerHitBy = null;
-            }
-        }
-    }
-
     ////////////////////////////////////////////////////////////////////////////////////////////
     // IMMUNITY FUNCTIONS
     ////////////////////////////////////////////////////////////////////////////////////////////
@@ -450,29 +395,23 @@ public class CBCPlayer implements TeamPlayerLike, ForwardingAudience {
     }
 
     public int getKills() {
-        return kills;
+        return playerStatTracker.kills();
     }
 
     public int getMultiKill () {
-        return multiKill;
+        return playerStatTracker.curMultiKill();
     }
 
     public int getDeaths() {
-        return deaths;
+        return playerStatTracker.deaths();
     }
 
     public int getKillStreak() {
-        return killStreak;
+        return playerStatTracker.curKillStreak();
     }
 
     public int getMaxKillStreak() {
-        return maxKillStreak;
-    }
-
-    public void updateMultiKill() {
-        if (combatContext.timer() - lastKillTime > 120) {
-            this.multiKill = 0;
-        }
+        return playerStatTracker.maxKillStreak();
     }
 
     public void startSwimTimer (int length) {

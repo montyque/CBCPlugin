@@ -140,22 +140,21 @@ public class CombatSession implements CombatContext, Listener {
     public void playerDeath (CBCPlayer victim, CBCPlayer killer, DeathCause cause, boolean direct) {
 
         DeathInfo deathInfo = new DeathInfo(victim, killer, cause, direct, timer);
+        int victimKillStreak = victim.getKillStreak();
 
+        // Process kill for players
         victim.playerDie();
         if (killer != null) {
             killer.playerKill();
         }
 
+        // Handle combat display for death
         if (combatDisplay != null) {
-            combatDisplay.onPlayerDeath(victim, killer, cause, direct);
+            combatDisplay.onPlayerDeath(victim, killer, cause, direct, victimKillStreak);
         }
 
+        // Handle gamemode logic on death
         deathListener.accept(deathInfo);
-
-        victim.playerAfterDeath(killer);
-        if (killer != null) {
-            killer.playerAfterKill(victim);
-        }
 
     }
 

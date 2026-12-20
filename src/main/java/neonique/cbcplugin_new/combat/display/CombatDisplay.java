@@ -38,7 +38,7 @@ public class CombatDisplay {
                 .build();
     }
 
-    public void onPlayerDeath (CBCPlayer victim, CBCPlayer killer, DeathCause cause, boolean direct) {
+    public void onPlayerDeath (CBCPlayer victim, CBCPlayer killer, DeathCause cause, boolean direct, int victimKillStreak) {
 
         // Send death message
         audience.sendMessage(getDeathMessage(victim, killer, cause, direct));
@@ -62,7 +62,7 @@ public class CombatDisplay {
         }
 
         // Check for any kill streaks ending
-        Optional<Component> ksEnded = getKillStreakEndedComponent(victim, killer);
+        Optional<Component> ksEnded = getKillStreakEndedComponent(victim, killer, victimKillStreak);
         CBCPlugin.getPlugin().getLogger().info(ksEnded.isPresent() + " ");
         if (ksEnded.isPresent()) {
             audience.sendMessage(ksEnded.get());
@@ -119,8 +119,7 @@ public class CombatDisplay {
         });
     }
 
-    public Optional<Component> getKillStreakEndedComponent (CBCPlayer victim, CBCPlayer killer) {
-        int killStreak = victim.getKillStreak();
+    public Optional<Component> getKillStreakEndedComponent (CBCPlayer victim, CBCPlayer killer, int killStreak) {
         if (killStreak >= 5) {
             TextComponent.Builder builder = Component.text()
                     .append(Component.text("["))
